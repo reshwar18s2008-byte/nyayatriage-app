@@ -7,10 +7,12 @@ import {
   ChevronRight,
   FileText,
   Info,
-  Layers,
+  Languages,
+  Search,
   ShieldCheck
 } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
+import { CATEGORIES, LANGUAGES } from '../data/mockCases.js';
 import CuiScoreModal from './CuiScoreModal.jsx';
 
 export default function CauseListTable({
@@ -30,57 +32,100 @@ export default function CauseListTable({
   handleBumpToTop,
   handleDeferSlot,
   setSearchQuery,
+  searchQuery,
+  selectedLang,
   setSelectedLang,
+  selectedCategory,
   setSelectedCategory
 }) {
   return (
     <>
       {activeTab === 'triage' && (
-        <section className="space-y-5">
-          <div className="obsidian-panel flex flex-col gap-4 rounded-2xl p-4 sm:flex-row sm:items-center sm:justify-between sm:px-5">
-            <div className="flex flex-wrap items-center gap-2">
-              <div className="inline-flex items-center gap-1 rounded-xl border border-white/[0.07] bg-black/20 p-1">
+        <section id="cause-list-stage" className="scroll-mt-36 space-y-5">
+          <div className="obsidian-panel rounded-2xl p-3 sm:p-4">
+            <div className="flex flex-col gap-3 xl:flex-row xl:items-center">
+              <div className="inline-flex w-full items-center gap-0.5 overflow-x-auto rounded-xl border border-white/[0.07] bg-black/20 p-1 xl:w-auto">
                 {[
-                  { id: 'ai', label: 'AI CUI Priority Order' },
-                  { id: 'fifo', label: 'Traditional FIFO Order' }
-                ].map(({ id, label }) => (
+                  { id: 'ai', label: 'AI CUI Priority', active: !groupClusters && sortMode === 'ai' },
+                  { id: 'fifo', label: 'Traditional FIFO', active: !groupClusters && sortMode === 'fifo' },
+                  { id: 'batch', label: 'Batch Clusters', active: groupClusters }
+                ].map(({ id, label, active }) => (
                   <button
                     key={id}
-                    onClick={() => setSortMode(id)}
-                    className={`relative isolate rounded-lg px-3 py-2 text-xs font-semibold transition-colors ${
-                      sortMode === id ? 'text-[#09090B]' : 'text-[#8C8D94] hover:text-[#F4F2EC]'
+                    onClick={() => {
+                      if (id === 'batch') {
+                        setGroupClusters((previous) => !previous);
+                      } else {
+                        setSortMode(id);
+                        setGroupClusters(false);
+                      }
+                    }}
+                    className={`relative isolate flex-1 whitespace-nowrap rounded-lg px-3 py-2 text-[10px] font-semibold transition-colors xl:flex-none ${
+                      active ? 'text-[#F3DAA0]' : 'text-[#858791] hover:text-[#F5F2EA]'
                     }`}
                   >
-                    {sortMode === id && (
+                    {active && (
                       <motion.span
                         layoutId="active-sort-mode"
-                        className="absolute inset-0 -z-10 rounded-lg bg-[#D9B45A]"
-                        transition={{ type: 'spring', stiffness: 420, damping: 32 }}
+                        className="absolute inset-0 -z-10 rounded-lg border border-[#DEC06B]/20 bg-[#DEC06B]/[0.09]"
+                        transition={{ type: 'spring', stiffness: 440, damping: 34 }}
                       />
                     )}
                     {label}
                   </button>
                 ))}
               </div>
+
+              <div className="relative min-w-[180px] flex-1">
+                <Search className="absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#777982]" />
+                <input
+                  type="search"
+                  value={searchQuery}
+                  onChange={(event) => setSearchQuery(event.target.value)}
+                  placeholder="Search CNR, party, statute…"
+                  className="w-full rounded-xl border border-white/[0.07] bg-black/20 py-2.5 pl-9 pr-3 text-[10px] text-[#F5F2EA] placeholder:text-[#5E6068] focus:border-[#DEC06B]/35 focus:outline-none"
+                  aria-label="Search docket"
+                />
+              </div>
+
               <button
-                onClick={() => setGroupClusters((previous) => !previous)}
-                className={`inline-flex items-center gap-2 rounded-lg border px-3 py-2 text-xs font-semibold transition ${
-                  groupClusters
-                    ? 'border-[#D9B45A]/35 bg-[#D9B45A]/[0.08] text-[#F0CF78]'
-                    : 'border-white/[0.07] text-[#8C8D94] hover:text-[#F4F2EC]'
-                }`}
+                onClick={() => setShowPublishModal(true)}
+                className="shimmer-cta inline-flex shrink-0 items-center justify-center gap-2 rounded-xl bg-[#DEC06B] px-4 py-2.5 text-[10px] font-bold text-[#18140B] transition hover:bg-[#F3DAA0]"
               >
-                <Layers className="h-4 w-4" />
-                Group Batch Clusters {groupClusters ? '· ON' : '· OFF'}
+                <ShieldCheck className="h-3.5 w-3.5" />
+                Approve &amp; Publish
               </button>
             </div>
-            <button
-              onClick={() => setShowPublishModal(true)}
-              className="inline-flex items-center justify-center gap-2 rounded-lg bg-[#D9B45A] px-4 py-2.5 text-xs font-extrabold text-[#09090B] transition hover:bg-[#F0CF78] sm:text-sm"
-            >
-              <ShieldCheck className="h-4 w-4" />
-              Approve &amp; Publish Cause List
-            </button>
+
+            <div className="mt-3 flex flex-col gap-2 border-t border-white/[0.065] pt-3 sm:flex-row sm:items-center">
+              <div className="flex min-w-0 items-center gap-2 overflow-x-auto no-scrollbar">
+                <span className="flex shrink-0 items-center gap-1.5 text-[8px] uppercase tracking-[0.12em] text-[#5E6068]">
+                  <Languages className="h-3 w-3" /> Language
+                </span>
+                {['All', ...LANGUAGES].map((language) => (
+                  <FilterChip
+                    key={language}
+                    label={language}
+                    active={selectedLang === language}
+                    layoutId="cause-language-filter"
+                    onClick={() => setSelectedLang(language)}
+                  />
+                ))}
+              </div>
+              <div className="hidden h-4 w-px shrink-0 bg-white/[0.08] sm:block" />
+              <div className="flex min-w-0 items-center gap-2 overflow-x-auto no-scrollbar">
+                <span className="shrink-0 text-[8px] uppercase tracking-[0.12em] text-[#5E6068]">Case type</span>
+                {['All', ...CATEGORIES].map((category) => (
+                  <FilterChip
+                    key={category}
+                    label={category}
+                    active={selectedCategory === category}
+                    layoutId="cause-category-filter"
+                    onClick={() => setSelectedCategory(category)}
+                  />
+                ))}
+              </div>
+            </div>
           </div>
 
           <AnimatePresence mode="wait" initial={false}>
@@ -249,6 +294,27 @@ export default function CauseListTable({
   );
 }
 
+function FilterChip({ label, active, layoutId, onClick }) {
+  return (
+    <button
+      onClick={onClick}
+      className={`relative isolate whitespace-nowrap rounded-md px-2 py-1 text-[9px] transition-colors ${
+        active ? 'text-[#F3DAA0]' : 'text-[#777982] hover:text-[#E5E2DA]'
+      }`}
+    >
+      {active && (
+        <motion.span
+          layoutId={layoutId}
+          className="absolute inset-0 -z-10 rounded-md border border-[#DEC06B]/18 bg-[#DEC06B]/[0.07]"
+          transition={{ type: 'spring', stiffness: 420, damping: 32 }}
+        />
+      )}
+      {label}
+    </button>
+  );
+}
+
+
 function CaseRow({
   caseItem,
   index,
@@ -261,6 +327,7 @@ function CaseRow({
   const isUrgent = caseItem.cuiScore >= 80;
   const isHighRisk = caseItem.adjournmentRisk >= 70;
   const showBreakdown = activeTooltipId === caseItem.id;
+  const urgencyColor = caseItem.cuiScore >= 90 ? '#F06449' : isUrgent ? '#DEC06B' : '#6B7A90';
 
   return (
     <motion.div
@@ -268,8 +335,13 @@ function CaseRow({
       initial={false}
       whileHover={{ x: 4 }}
       transition={{ type: 'spring', stiffness: 420, damping: 34 }}
-      className="group flex flex-col justify-between gap-4 border-b border-white/[0.07] py-5 transition-colors last:border-b-0 hover:bg-white/[0.015] lg:flex-row lg:items-center"
+      className="group relative flex flex-col justify-between gap-4 border-b border-white/[0.07] py-5 pl-3 transition-colors last:border-b-0 hover:bg-white/[0.015] sm:pl-4 lg:flex-row lg:items-center"
     >
+      <motion.span
+        aria-hidden="true"
+        className="absolute bottom-5 left-0 top-5 w-[2px] rounded-full opacity-55 transition-opacity group-hover:opacity-100"
+        style={{ backgroundColor: urgencyColor, boxShadow: `0 0 12px ${urgencyColor}55` }}
+      />
       <div className="flex min-w-0 flex-1 items-start gap-4">
         <span className={`font-mono-tech mt-1 w-7 shrink-0 text-right text-xs ${isUrgent ? 'text-[#F0CF78]' : 'text-[#696B72]'}`}>
           {String(index).padStart(2, '0')}

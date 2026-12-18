@@ -1,12 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
-  AlertTriangle,
   CheckCircle2,
   Gavel,
-  Languages,
   Sparkles
 } from 'lucide-react';
-import { AnimatePresence, motion } from 'motion/react';
+import { AnimatePresence, motion, useReducedMotion, useScroll, useSpring } from 'motion/react';
 import {
   generateMockDocket,
   INTAKE_PRESETS,
@@ -19,7 +17,17 @@ import CauseListTable from './components/CauseListTable.jsx';
 import BriefSplitView from './components/BriefSplitView.jsx';
 import MultilingualIntake from './components/MultilingualIntake.jsx';
 import DelayRadar from './components/DelayRadar.jsx';
-import TiltCard from './components/TiltCard.jsx';
+import CommandPalette from './components/CommandPalette.jsx';
+import HeroStage from './components/HeroStage.jsx';
+import SpotlightCard from './components/SpotlightCard.jsx';
+import TelemetryGrid from './components/TelemetryGrid.jsx';
+import LandingPage from './components/LandingPage.jsx';
+import AuthPortal from './components/AuthPortal.jsx';
+import WorkspaceBoot from './components/WorkspaceBoot.jsx';
+import Scene3DCanvas from './components/Scene3DCanvas.jsx';
+import CustomCursor from './components/CustomCursor.jsx';
+import { MotionConfig } from 'motion/react';
+import SmoothScroll from './components/SmoothScroll.jsx';
 
 // ============================================================================
 // APP STATE AND PERSISTENCE
@@ -27,7 +35,7 @@ import TiltCard from './components/TiltCard.jsx';
 
 const STORAGE_KEY = 'nyayatriage_docket_v1';
 
-export default function App() {
+export function WorkspaceApp({ onNavigateHome, onSignOut }) {
   // Persistent 100-Case State
   const [cases, setCases] = useState(() => {
     try {
@@ -54,6 +62,16 @@ export default function App() {
   const [role, setRole] = useState('judge'); // 'judge' | 'clerk'
   const [activeTab, setActiveTab] = useState('triage'); // 'triage' | 'intake' | 'radar'
 
+  useEffect(() => {
+    try {
+      const session = JSON.parse(localStorage.getItem('nyayatriage_session_v1') || 'null');
+      if (session?.role === 'clerk') setRole('clerk');
+      if (session?.role === 'judge') setRole('judge');
+    } catch {
+      // Demo data remains available if session storage is malformed.
+    }
+  }, []);
+
   // Search & Filter State
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedLang, setSelectedLang] = useState('All');
@@ -77,6 +95,7 @@ export default function App() {
   const [showPublishModal, setShowPublishModal] = useState(false);
   const [publishedTimestamp, setPublishedTimestamp] = useState(null);
   const [toastMessage, setToastMessage] = useState(null);
+  const [showCommandPalette, setShowCommandPalette] = useState(false);
 
   // Intake Simulator State
   const [intakeTitle, setIntakeTitle] = useState('');
@@ -88,6 +107,19 @@ export default function App() {
   const [newlyCreatedCase, setNewlyCreatedCase] = useState(null);
 
   const paraRefs = useRef({});
+  const reduceMotion = useReducedMotion();
+
+  useEffect(() => {
+    const handleGlobalKeyDown = (event) => {
+      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k') {
+        event.preventDefault();
+        setShowCommandPalette(true);
+      }
+    };
+
+    window.addEventListener('keydown', handleGlobalKeyDown);
+    return () => window.removeEventListener('keydown', handleGlobalKeyDown);
+  }, []);
 
   // Trigger transient notification toast
   const notify = (msg) => {
@@ -201,7 +233,7 @@ export default function App() {
     setHighlightedParaId(paraId);
     const el = paraRefs.current[paraId];
     if (el) {
-      el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      el.scrollIntoView({ behavior: reduceMotion ? 'auto' : 'smooth', block: 'center' });
     }
   };
 
@@ -345,128 +377,54 @@ export default function App() {
   }, [cases]);
 
   return (
-    <div className="relative isolate min-h-screen bg-[#060607] text-[#F4F2EC] font-sans selection:bg-[#D9B45A]/30 selection:text-[#F4F2EC]">
+    <div className="relative isolate min-h-screen overflow-x-clip bg-[#050506] text-[#F5F2EA]">
+      <Scene3DCanvas intensity="subtle" />
+      <ScrollProgress />
       <div
         aria-hidden="true"
-        className="pointer-events-none fixed inset-x-0 top-0 z-0 h-[680px]"
+        className="pointer-events-none fixed inset-x-0 top-0 z-[1] h-[760px]"
         style={{
           background:
-            'radial-gradient(ellipse at 50% 0%, rgba(217,180,90,0.06), transparent 68%)'
+            'radial-gradient(ellipse 66% 52% at 50% 0%, rgba(217,180,90,0.06), rgba(217,180,90,0.018) 48%, transparent 76%)'
         }}
       />
-      {/* TOAST NOTIFICATION */}
       {toastMessage && (
-        <div className="obsidian-panel fixed bottom-5 right-5 z-50 flex items-center gap-3 rounded-xl px-4 py-3 text-[#FAFAFA]">
-          <Sparkles className="w-5 h-5 text-[#D9B45A] shrink-0" />
-          <span className="text-sm font-medium">{toastMessage}</span>
-        </div>
+        <motion.div
+          initial={reduceMotion ? false : { opacity: 0, y: 12 }}
+          animate={{ opacity: 1, y: 0 }}
+          className="obsidian-panel fixed bottom-5 right-5 z-[60] flex max-w-[calc(100vw-2rem)] items-center gap-3 rounded-xl px-4 py-3 text-[#F5F2EA]"
+        >
+          <Sparkles className="h-4 w-4 shrink-0 text-[#DEC06B]" />
+          <span className="text-xs font-medium">{toastMessage}</span>
+        </motion.div>
       )}
 
-      {/* ===================================================================== */}
-      {/* TOP HEADER & ROLE SWITCHER                                            */}
-      {/* ===================================================================== */}
       <Navbar
         handleResetDataset={handleResetDataset}
         role={role}
         handleRoleSwitch={handleRoleSwitch}
-        searchQuery={searchQuery}
-        setSearchQuery={setSearchQuery}
-        selectedLang={selectedLang}
-        setSelectedLang={setSelectedLang}
-        selectedCategory={selectedCategory}
-        setSelectedCategory={setSelectedCategory}
+        activeTab={activeTab}
+        setActiveTab={setActiveTab}
+        onOpenCommandPalette={() => setShowCommandPalette(true)}
+        onNavigateHome={onNavigateHome}
+        onSignOut={onSignOut}
       />
 
-      {/* ===================================================================== */}
-      {/* MAIN CONTENT CONTAINER                                                */}
-      {/* ===================================================================== */}
-      <main className="max-w-7xl mx-auto px-4 sm:px-6 py-6 space-y-6">
-        {/* EXECUTIVE KPI RIBBON */}
-        <section className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-          <TiltCard className="rounded-2xl p-5 sm:p-6">
-            <div className="flex min-h-36 flex-col justify-between">
-              <span className="text-[11px] font-semibold uppercase tracking-[0.16em] text-[#8C8D94]">Total Pending Docket</span>
-              <div className="mt-5 flex items-baseline gap-3">
-                <span className="font-mono-tech text-5xl text-[#F4F2EC]">{kpis.total}</span>
-                <span className="text-xs text-[#8C8D94]">digitized files</span>
-              </div>
-              <p className="mt-2 text-[11px] text-[#8C8D94]">
-                Showing <span className="font-mono-tech text-[#D9B45A]">{filteredCases.length}</span> matching active filters
-              </p>
-            </div>
-          </TiltCard>
-
-          <TiltCard className="rounded-2xl p-5 sm:p-6">
-            <div className="flex min-h-36 flex-col justify-between">
-              <span className="text-[11px] font-semibold uppercase tracking-[0.16em] text-[#8C8D94]">Urgent / Bail Priority</span>
-              <div className="mt-5 flex items-baseline gap-3">
-                <span className="font-mono-tech text-5xl text-[#F0CF78]">{kpis.urgentCount}</span>
-                <span className="font-mono-tech text-xs text-[#8C8D94]">CUI ≥ 80</span>
-              </div>
-              <p className="mt-2 text-[11px] text-[#8C8D94]">Pinned to morning judicial slots</p>
-            </div>
-          </TiltCard>
-
-          <TiltCard className="rounded-2xl p-5 sm:p-6">
-            <div className="flex min-h-36 flex-col justify-between">
-              <span className="text-[11px] font-semibold uppercase tracking-[0.16em] text-[#8C8D94]">High Adjournment Risk</span>
-              <div className="mt-5 flex items-baseline gap-3">
-                <span className="font-mono-tech text-5xl text-orange-300">{kpis.highRiskCount}</span>
-                <span className="font-mono-tech text-xs text-[#8C8D94]">Risk ≥ 70%</span>
-              </div>
-              <p className="mt-2 text-[11px] text-[#8C8D94]">Held in pre-hearing compliance gate</p>
-            </div>
-          </TiltCard>
-
-          <TiltCard className="rounded-2xl p-5 sm:p-6">
-            <div className="flex min-h-36 flex-col justify-between">
-              <span className="text-[11px] font-semibold uppercase tracking-[0.16em] text-[#8C8D94]">Court Hours Saved</span>
-              <div className="mt-5 flex items-baseline gap-3">
-                <span className="font-mono-tech text-5xl text-[#F4F2EC]">{kpis.hoursSaved}</span>
-                <span className="font-mono-tech text-xs text-[#8C8D94]">hrs</span>
-              </div>
-              <p className="mt-2 text-[11px] text-emerald-300">+34% throughput · semantic batch disposal</p>
-            </div>
-          </TiltCard>
-        </section>
-
-        {/* WORKSPACE NAVIGATION TABS */}
-        <div className="flex flex-wrap items-center justify-between gap-4 border-b border-white/[0.07] pb-3">
-          <div className="flex flex-wrap items-center gap-2">
-            {[
-              { id: 'triage', label: 'Cause List & Triage', icon: Gavel, marker: role === 'judge' ? 'JUDGE PRIMARY' : null },
-              { id: 'intake', label: 'Multilingual Intake', icon: Languages, marker: role === 'clerk' ? 'CLERK PRIMARY' : null },
-              { id: 'radar', label: 'Delay Readiness Radar', icon: AlertTriangle, marker: null }
-            ].map(({ id, label, icon: Icon, marker }) => (
-              <button
-                key={id}
-                onClick={() => setActiveTab(id)}
-                className={`relative isolate flex items-center gap-2 rounded-lg px-4 py-2.5 text-xs sm:text-sm font-semibold transition-colors ${
-                  activeTab === id ? 'text-[#09090B]' : 'text-[#A1A1AA] hover:text-[#F4F2EC]'
-                }`}
-              >
-                {activeTab === id && (
-                  <motion.span
-                    layoutId="active-workspace-tab"
-                    className="absolute inset-0 -z-10 rounded-lg bg-[#D9B45A]"
-                    transition={{ type: 'spring', stiffness: 420, damping: 34 }}
-                  />
-                )}
-                <Icon className="w-4 h-4" />
-                {label}
-                {marker && <span className="text-[9px] font-bold tracking-wider opacity-70">{marker}</span>}
-                {id === 'radar' && <span className="font-mono-tech text-[10px]">{kpis.highRiskCount}</span>}
-              </button>
-            ))}
-          </div>
-
-          {publishedTimestamp && (
-            <div className="flex items-center gap-2 text-xs text-emerald-400 bg-emerald-500/10 border border-emerald-500/30 px-3 py-1.5 rounded-lg">
-              <CheckCircle2 className="w-4 h-4" />
-              <span>Cause List Signed & Published at {publishedTimestamp}</span>
-            </div>
-          )}
-        </div>
+      <main className="relative z-10 mx-auto max-w-[1440px] space-y-9 px-4 pb-20 pt-1 sm:px-6 lg:space-y-12 lg:px-8">
+        <HeroStage
+          caseCount={kpis.total}
+          urgentCount={kpis.urgentCount}
+          setActiveTab={setActiveTab}
+          onOpenCommandPalette={() => setShowCommandPalette(true)}
+        />
+        <TelemetryGrid cases={cases} filteredCount={filteredCases.length} kpis={kpis} />
+        {publishedTimestamp && (
+          <SpotlightCard className="flex items-center gap-3 rounded-xl px-4 py-3">
+            <CheckCircle2 className="h-4 w-4 text-[#4CC38A]" />
+            <span className="text-xs text-[#C7C6C0]">Cause list signed and published at</span>
+            <span className="font-mono-tech text-[10px] text-[#4CC38A]">{publishedTimestamp}</span>
+          </SpotlightCard>
+        )}
 
         {/* =================================================================== */}
         {/* TAB 1: DYNAMIC CAUSE-LIST & TRIAGE BOARD                            */}
@@ -488,7 +446,10 @@ export default function App() {
           handleBumpToTop={handleBumpToTop}
           handleDeferSlot={handleDeferSlot}
           setSearchQuery={setSearchQuery}
+          searchQuery={searchQuery}
+          selectedLang={selectedLang}
           setSelectedLang={setSelectedLang}
+          selectedCategory={selectedCategory}
           setSelectedCategory={setSelectedCategory}
         />
 
@@ -513,6 +474,7 @@ export default function App() {
           applyPreset={applyPreset}
           runIntakePipeline={runIntakePipeline}
           openBriefModal={openBriefModal}
+          notify={notify}
         />
 
         {/* =================================================================== */}
@@ -546,18 +508,20 @@ export default function App() {
       <AnimatePresence>
       {showPublishModal && (
         <motion.div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/65 p-4 backdrop-blur-md"
+          className="fixed inset-0 z-[60] flex items-center justify-center bg-black/65 p-4 backdrop-blur-md"
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
           onClick={() => setShowPublishModal(false)}
         >
           <motion.div
-            className="obsidian-panel w-full max-w-md space-y-5 rounded-2xl p-6 shadow-2xl"
+            data-lenis-prevent
+            className="obsidian-panel max-h-[88vh] w-full max-w-md space-y-5 overflow-y-auto rounded-2xl p-6 shadow-2xl"
             initial={{ opacity: 0, scale: 0.94, rotateX: 8, y: 12 }}
             animate={{ opacity: 1, scale: 1, rotateX: 0, y: 0 }}
             exit={{ opacity: 0, scale: 0.96, rotateX: -5, y: 8 }}
             transition={{ type: 'spring', stiffness: 260, damping: 24 }}
+            style={{ transformPerspective: 1000 }}
             onClick={(event) => event.stopPropagation()}
           >
             <div className="flex items-center gap-3">
@@ -623,11 +587,115 @@ export default function App() {
         </motion.div>
       )}
       </AnimatePresence>
+      <CommandPalette
+        isOpen={showCommandPalette}
+        onClose={() => setShowCommandPalette(false)}
+        cases={cases}
+        role={role}
+        handleRoleSwitch={handleRoleSwitch}
+        setActiveTab={setActiveTab}
+        setSortMode={setSortMode}
+        setGroupClusters={setGroupClusters}
+        setSearchQuery={setSearchQuery}
+        setSelectedLang={setSelectedLang}
+        setSelectedCategory={setSelectedCategory}
+        setActiveTooltipId={setActiveTooltipId}
+        openBriefModal={openBriefModal}
+        onNavigateHome={onNavigateHome}
+      />
       <div className="grain-overlay" aria-hidden="true" />
     </div>
   );
 }
 
-// ============================================================================
-// 4. CASE ROW SUB-COMPONENT
-// ============================================================================
+export default function App() {
+  const [route, setRoute] = useState(() => {
+    const hash = window.location.hash.slice(1);
+    return ['home', 'auth', 'workspace'].includes(hash) ? hash : 'home';
+  });
+  const [booting, setBooting] = useState(false);
+  const [signedIn, setSignedIn] = useState(() => {
+    try {
+      return Boolean(JSON.parse(localStorage.getItem('nyayatriage_session_v1') || 'null'));
+    } catch {
+      return false;
+    }
+  });
+
+  const navigate = (nextRoute) => {
+    if (nextRoute === 'workspace' && !localStorage.getItem('nyayatriage_session_v1')) {
+      nextRoute = 'auth';
+    }
+    window.location.hash = nextRoute;
+  };
+
+  useEffect(() => {
+    const syncRoute = () => {
+      const nextRoute = window.location.hash.slice(1);
+      if (nextRoute === 'workspace' && !localStorage.getItem('nyayatriage_session_v1')) {
+        window.location.replace(`${window.location.pathname}${window.location.search}#auth`);
+        return;
+      }
+      setRoute(['home', 'auth', 'workspace'].includes(nextRoute) ? nextRoute : 'home');
+    };
+    syncRoute();
+    window.addEventListener('hashchange', syncRoute);
+    return () => window.removeEventListener('hashchange', syncRoute);
+  }, []);
+
+  const enterWorkspace = () => {
+    setSignedIn(true);
+    setBooting(true);
+  };
+
+  const completeBoot = () => {
+    setBooting(false);
+    window.location.hash = 'workspace';
+  };
+
+  const signOut = () => {
+    localStorage.removeItem('nyayatriage_session_v1');
+    setSignedIn(false);
+    window.location.hash = 'home';
+  };
+
+  return (
+    <MotionConfig reducedMotion="user">
+      <SmoothScroll>
+        <CustomCursor />
+        <Scene3DCanvas intensity={route === 'workspace' ? 'subtle' : route === 'auth' ? 'auth' : 'hero'} />
+        {route !== 'workspace' && (
+          <motion.div className="grain-overlay" aria-hidden="true" />
+        )}
+        {booting ? (
+          <WorkspaceBoot onComplete={completeBoot} />
+        ) : route === 'home' ? (
+          <LandingPage navigate={navigate} signedIn={signedIn} />
+        ) : route === 'auth' ? (
+          <AuthPortal navigate={navigate} onSuccess={enterWorkspace} />
+        ) : (
+          <WorkspaceApp onNavigateHome={() => navigate('home')} onSignOut={signOut} />
+        )}
+      </SmoothScroll>
+    </MotionConfig>
+  );
+}
+
+function ScrollProgress() {
+  const { scrollYProgress } = useScroll();
+  const easedProgress = useSpring(scrollYProgress, {
+    stiffness: 150,
+    damping: 32,
+    restDelta: 0.001
+  });
+  const reduceMotion = useReducedMotion();
+
+  return (
+    <div aria-hidden="true" className="pointer-events-none fixed inset-x-0 top-0 z-[90] h-[2px] bg-white/[0.025]">
+      <motion.div
+        className="h-full origin-left bg-[#DEC06B]/45 shadow-[0_0_8px_rgba(222,192,107,.22)]"
+        style={{ scaleX: reduceMotion ? scrollYProgress : easedProgress }}
+      />
+    </div>
+  );
+}

@@ -27,6 +27,7 @@ export default function BriefSplitView({
             animate={{ opacity: 1, scale: 1, rotateX: 0, y: 0 }}
             exit={{ opacity: 0, scale: 0.96, rotateX: -5, y: 8 }}
             transition={{ type: 'spring', stiffness: 260, damping: 25 }}
+            style={{ transformPerspective: 1000 }}
             onClick={(event) => event.stopPropagation()}
           >
             <header className="flex flex-wrap items-center justify-between gap-3 border-b border-white/[0.07] px-5 py-4">
