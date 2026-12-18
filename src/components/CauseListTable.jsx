@@ -10,6 +10,7 @@ import {
   Layers,
   ShieldCheck
 } from 'lucide-react';
+import { AnimatePresence, motion } from 'motion/react';
 import CuiScoreModal from './CuiScoreModal.jsx';
 
 export default function CauseListTable({
@@ -34,159 +35,162 @@ export default function CauseListTable({
 }) {
   return (
     <>
-        {activeTab === 'triage' && (
-          <section className="space-y-4">
-            {/* Control Bar */}
-            <div className="bg-[#141417] border border-[#27272A] rounded-xl p-4 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-              <div className="flex flex-wrap items-center gap-3">
-                {/* AI Priority vs Chronological FIFO Toggle */}
-                <div className="flex items-center gap-2 bg-[#09090B] p-1 rounded-lg border border-[#27272A]">
+      {activeTab === 'triage' && (
+        <section className="space-y-5">
+          <div className="obsidian-panel flex flex-col gap-4 rounded-2xl p-4 sm:flex-row sm:items-center sm:justify-between sm:px-5">
+            <div className="flex flex-wrap items-center gap-2">
+              <div className="inline-flex items-center gap-1 rounded-xl border border-white/[0.07] bg-black/20 p-1">
+                {[
+                  { id: 'ai', label: 'AI CUI Priority Order' },
+                  { id: 'fifo', label: 'Traditional FIFO Order' }
+                ].map(({ id, label }) => (
                   <button
-                    onClick={() => setSortMode('ai')}
-                    className={`px-3 py-1.5 rounded-md text-xs font-bold transition ${
-                      sortMode === 'ai'
-                        ? 'bg-[#FACC15] text-[#09090B]'
-                        : 'text-[#A1A1AA] hover:text-[#FAFAFA]'
+                    key={id}
+                    onClick={() => setSortMode(id)}
+                    className={`relative isolate rounded-lg px-3 py-2 text-xs font-semibold transition-colors ${
+                      sortMode === id ? 'text-[#09090B]' : 'text-[#8C8D94] hover:text-[#F4F2EC]'
                     }`}
                   >
-                    AI CUI Priority Order
+                    {sortMode === id && (
+                      <motion.span
+                        layoutId="active-sort-mode"
+                        className="absolute inset-0 -z-10 rounded-lg bg-[#D9B45A]"
+                        transition={{ type: 'spring', stiffness: 420, damping: 32 }}
+                      />
+                    )}
+                    {label}
                   </button>
-                  <button
-                    onClick={() => setSortMode('fifo')}
-                    className={`px-3 py-1.5 rounded-md text-xs font-bold transition ${
-                      sortMode === 'fifo'
-                        ? 'bg-[#27272A] text-[#FAFAFA]'
-                        : 'text-[#A1A1AA] hover:text-[#FAFAFA]'
-                    }`}
-                  >
-                    Traditional FIFO Order
-                  </button>
-                </div>
-
-                {/* Group Batch Clusters Toggle */}
-                <button
-                  onClick={() => setGroupClusters((prev) => !prev)}
-                  className={`flex items-center gap-2 px-3.5 py-2 rounded-lg text-xs font-bold border transition ${
-                    groupClusters
-                      ? 'bg-[#FACC15]/15 text-[#FACC15] border-[#FACC15]'
-                      : 'bg-[#09090B] text-[#A1A1AA] border-[#27272A] hover:text-[#FAFAFA]'
-                  }`}
-                >
-                  <Layers className="w-4 h-4" />
-                  Group Batch Clusters: {groupClusters ? 'ON' : 'OFF'}
-                </button>
+                ))}
               </div>
-
-              {/* Judge Approve & Publish Action */}
               <button
-                onClick={() => setShowPublishModal(true)}
-                className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg bg-[#FACC15] hover:bg-[#EAB308] text-[#09090B] font-extrabold text-xs sm:text-sm shadow-lg shadow-yellow-500/15 transition cursor-pointer"
+                onClick={() => setGroupClusters((previous) => !previous)}
+                className={`inline-flex items-center gap-2 rounded-lg border px-3 py-2 text-xs font-semibold transition ${
+                  groupClusters
+                    ? 'border-[#D9B45A]/35 bg-[#D9B45A]/[0.08] text-[#F0CF78]'
+                    : 'border-white/[0.07] text-[#8C8D94] hover:text-[#F4F2EC]'
+                }`}
               >
-                <ShieldCheck className="w-4 h-4 stroke-[2.5]" />
-                Approve & Publish Cause List
+                <Layers className="h-4 w-4" />
+                Group Batch Clusters {groupClusters ? '· ON' : '· OFF'}
               </button>
             </div>
+            <button
+              onClick={() => setShowPublishModal(true)}
+              className="inline-flex items-center justify-center gap-2 rounded-lg bg-[#D9B45A] px-4 py-2.5 text-xs font-extrabold text-[#09090B] transition hover:bg-[#F0CF78] sm:text-sm"
+            >
+              <ShieldCheck className="h-4 w-4" />
+              Approve &amp; Publish Cause List
+            </button>
+          </div>
 
-            {/* Banner explaining sort difference */}
+          <AnimatePresence mode="wait" initial={false}>
             {sortMode === 'fifo' && (
-              <div className="bg-orange-500/10 border border-orange-500/30 rounded-lg px-4 py-2.5 flex items-center gap-3 text-xs text-orange-200">
-                <Info className="w-4 h-4 text-orange-400 shrink-0" />
+              <motion.div
+                key="fifo-banner"
+                initial={{ opacity: 0, y: -6 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -6 }}
+                className="flex items-start gap-3 rounded-xl border border-orange-400/20 bg-orange-400/[0.05] px-4 py-3 text-xs text-orange-100/80"
+              >
+                <Info className="mt-0.5 h-4 w-4 shrink-0 text-orange-300" />
                 <span>
-                  <strong>Comparison Mode (Legacy FIFO):</strong> Cases are currently sorted purely by filing age. Notice how urgent Bail/Custody matters and incomplete high-risk files mix together without readiness filtering. Switch back to <strong>AI CUI Priority Order</strong> for intelligent triage.
+                  <strong className="text-orange-200">Comparison Mode · Legacy FIFO:</strong> Cases are ordered by filing age. Switch back to AI CUI Priority Order for urgency and readiness triage.
                 </span>
-              </div>
+              </motion.div>
             )}
+          </AnimatePresence>
 
-            {/* CLUSTERED VIEW */}
+          <AnimatePresence mode="wait" initial={false}>
             {groupClusters && clusteredViewData ? (
-              <div className="space-y-4">
-                <div className="flex items-center justify-between">
-                  <h2 className="text-sm font-bold uppercase tracking-wider text-[#FACC15] flex items-center gap-2">
-                    <Layers className="w-4 h-4" />
-                    Semantic Batch Disposal Clusters ({Object.keys(clusteredViewData.batches).length} Active Batches)
-                  </h2>
-                  <span className="text-xs text-[#A1A1AA]">
-                    Resolving connected matters together saves ~14 mins per case
-                  </span>
+              <motion.div
+                key="clustered-case-list"
+                layout
+                initial={{ opacity: 0, y: 8 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -8 }}
+                className="space-y-6"
+              >
+                <div className="flex flex-wrap items-end justify-between gap-2">
+                  <div>
+                    <p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-[#D9B45A]">Batch intelligence</p>
+                    <h2 className="mt-1 font-display text-2xl text-[#F4F2EC]">
+                      Semantic disposal clusters <span className="font-mono-tech text-sm text-[#8C8D94]">/{Object.keys(clusteredViewData.batches).length}</span>
+                    </h2>
+                  </div>
+                  <span className="text-xs text-[#8C8D94]">Connected matters · fewer repetitive hearings</span>
                 </div>
 
                 {Object.entries(clusteredViewData.batches).map(([batchName, batchCases]) => {
                   const isOpen = !!expandedClusters[batchName];
-                  const batchMins = batchCases.reduce((s, c) => s + c.estimatedMinutes, 0);
+                  const batchMins = batchCases.reduce((sum, item) => sum + item.estimatedMinutes, 0);
                   const savedMins = Math.round(batchMins * 0.45);
                   return (
-                    <div
-                      key={batchName}
-                      className="bg-[#141417] border border-[#FACC15]/40 rounded-xl overflow-hidden"
-                    >
+                    <motion.div layout key={batchName} className="obsidian-panel overflow-hidden rounded-2xl">
                       <button
                         onClick={() =>
-                          setExpandedClusters((prev) => ({
-                            ...prev,
-                            [batchName]: !prev[batchName]
+                          setExpandedClusters((previous) => ({
+                            ...previous,
+                            [batchName]: !previous[batchName]
                           }))
                         }
-                        className="w-full px-4 py-3.5 bg-[#FACC15]/10 flex flex-wrap items-center justify-between gap-3 text-left hover:bg-[#FACC15]/15 transition"
+                        className="flex w-full flex-wrap items-center justify-between gap-3 px-4 py-4 text-left transition hover:bg-white/[0.02] sm:px-5"
                       >
-                        <div className="flex items-center gap-3">
+                        <div className="flex min-w-0 items-center gap-3">
                           {isOpen ? (
-                            <ChevronDown className="w-5 h-5 text-[#FACC15]" />
+                            <ChevronDown className="h-4 w-4 shrink-0 text-[#D9B45A]" />
                           ) : (
-                            <ChevronRight className="w-5 h-5 text-[#FACC15]" />
+                            <ChevronRight className="h-4 w-4 shrink-0 text-[#D9B45A]" />
                           )}
                           <div>
-                            <div className="flex items-center gap-2">
-                              <span className="font-extrabold text-sm sm:text-base text-[#FAFAFA]">
-                                {batchName}
-                              </span>
-                              <span className="px-2 py-0.5 text-[11px] font-extrabold rounded bg-[#FACC15] text-[#09090B]">
-                                {batchCases.length} Connected Cases
-                              </span>
+                            <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                              <span className="font-display text-xl text-[#F4F2EC]">{batchName}</span>
+                              <span className="font-mono-tech text-[10px] text-[#8C8D94]">{batchCases.length} connected files</span>
                             </div>
-                            <p className="text-xs text-[#A1A1AA] mt-0.5">
-                              Common Legal Question & Statutory Issue â€¢ Single-Session Batch Hearing
-                            </p>
+                            <p className="mt-1 text-[11px] text-[#8C8D94]">Common legal question · single-session batch hearing</p>
                           </div>
                         </div>
-
-                        <div className="flex items-center gap-4 text-xs">
-                          <span className="px-2.5 py-1 rounded bg-emerald-500/15 text-emerald-400 border border-emerald-500/30 font-bold">
-                            Est. Time Saved: {savedMins} mins
-                          </span>
-                        </div>
+                        <span className="font-mono-tech text-[11px] text-emerald-300">~{savedMins} min bench time saved</span>
                       </button>
-
-                      {isOpen && (
-                        <div className="divide-y divide-[#27272A]">
-                          {batchCases.map((c, idx) => (
-                            <CaseRow
-                              key={c.id}
-                              caseItem={c}
-                              index={idx + 1}
-                              activeTooltipId={activeTooltipId}
-                              setActiveTooltipId={setActiveTooltipId}
-                              onOpenBrief={openBriefModal}
-                              onBump={handleBumpToTop}
-                              onDefer={handleDeferSlot}
-                            />
-                          ))}
-                        </div>
-                      )}
-                    </div>
+                      <AnimatePresence initial={false}>
+                        {isOpen && (
+                          <motion.div
+                            key="batch-rows"
+                            initial={{ height: 0, opacity: 0 }}
+                            animate={{ height: 'auto', opacity: 1 }}
+                            exit={{ height: 0, opacity: 0 }}
+                            className="overflow-hidden"
+                          >
+                            <div className="border-t border-white/[0.07]">
+                              {batchCases.map((caseItem, index) => (
+                                <CaseRow
+                                  key={caseItem.id}
+                                  caseItem={caseItem}
+                                  index={index + 1}
+                                  activeTooltipId={activeTooltipId}
+                                  setActiveTooltipId={setActiveTooltipId}
+                                  onOpenBrief={openBriefModal}
+                                  onBump={handleBumpToTop}
+                                  onDefer={handleDeferSlot}
+                                />
+                              ))}
+                            </div>
+                          </motion.div>
+                        )}
+                      </AnimatePresence>
+                    </motion.div>
                   );
                 })}
 
-                {/* Remaining Non-Clustered Cases */}
-                <div className="pt-2">
-                  <h3 className="text-xs font-bold uppercase tracking-wider text-[#A1A1AA] mb-3">
-                    Individual Prioritized Cases ({clusteredViewData.standalone.length})
+                <div>
+                  <h3 className="mb-2 text-[10px] font-semibold uppercase tracking-[0.18em] text-[#8C8D94]">
+                    Individual prioritized cases <span className="font-mono-tech">· {clusteredViewData.standalone.length}</span>
                   </h3>
-                  <div className="bg-[#141417] border border-[#27272A] rounded-xl divide-y divide-[#27272A]">
-                    {clusteredViewData.standalone.map((c, idx) => (
+                  <div className="divide-y divide-white/[0.07]">
+                    {clusteredViewData.standalone.map((caseItem, index) => (
                       <CaseRow
-                        key={c.id}
-                        caseItem={c}
-                        index={idx + 1}
+                        key={caseItem.id}
+                        caseItem={caseItem}
+                        index={index + 1}
                         activeTooltipId={activeTooltipId}
                         setActiveTooltipId={setActiveTooltipId}
                         onOpenBrief={openBriefModal}
@@ -196,13 +200,19 @@ export default function CauseListTable({
                     ))}
                   </div>
                 </div>
-              </div>
+              </motion.div>
             ) : (
-              /* STANDARD FLAT QUEUE */
-              <div className="bg-[#141417] border border-[#27272A] rounded-xl overflow-hidden">
+              <motion.div
+                key="flat-case-list"
+                layout
+                initial={{ opacity: 0, y: 8 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -8 }}
+                className="divide-y divide-white/[0.07]"
+              >
                 {filteredCases.length === 0 ? (
-                  <div className="p-12 text-center">
-                    <p className="text-sm font-semibold text-[#FAFAFA]">
+                  <div className="obsidian-panel rounded-2xl p-12 text-center">
+                    <p className="text-sm font-semibold text-[#F4F2EC]">
                       No case files match your current search or filter criteria.
                     </p>
                     <button
@@ -211,35 +221,33 @@ export default function CauseListTable({
                         setSelectedLang('All');
                         setSelectedCategory('All');
                       }}
-                      className="mt-3 px-4 py-2 rounded-lg bg-[#FACC15] text-[#09090B] text-xs font-bold"
+                      className="mt-4 rounded-lg border border-[#D9B45A]/30 px-4 py-2 text-xs font-semibold text-[#F0CF78] transition hover:bg-[#D9B45A]/[0.08]"
                     >
-                      Clear All Filters
+                      Clear all filters
                     </button>
                   </div>
                 ) : (
-                  <div className="divide-y divide-[#27272A]">
-                    {filteredCases.map((c, idx) => (
-                      <CaseRow
-                        key={c.id}
-                        caseItem={c}
-                        index={idx + 1}
-                        activeTooltipId={activeTooltipId}
-                        setActiveTooltipId={setActiveTooltipId}
-                        onOpenBrief={openBriefModal}
-                        onBump={handleBumpToTop}
-                        onDefer={handleDeferSlot}
-                      />
-                    ))}
-                  </div>
+                  filteredCases.map((caseItem, index) => (
+                    <CaseRow
+                      key={caseItem.id}
+                      caseItem={caseItem}
+                      index={index + 1}
+                      activeTooltipId={activeTooltipId}
+                      setActiveTooltipId={setActiveTooltipId}
+                      onOpenBrief={openBriefModal}
+                      onBump={handleBumpToTop}
+                      onDefer={handleDeferSlot}
+                    />
+                  ))
                 )}
-              </div>
+              </motion.div>
             )}
-          </section>
-        )}
+          </AnimatePresence>
+        </section>
+      )}
     </>
   );
 }
-
 
 function CaseRow({
   caseItem,
@@ -255,112 +263,77 @@ function CaseRow({
   const showBreakdown = activeTooltipId === caseItem.id;
 
   return (
-    <div className="p-4 hover:bg-[#1c1c21] transition flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-      {/* Left Metadata & Title */}
-      <div className="flex items-start gap-3.5 flex-1 min-w-0">
-        {/* Rank Badge */}
-        <div
-          className={`w-8 h-8 rounded-lg flex items-center justify-center text-xs font-extrabold shrink-0 mt-0.5 ${
-            isUrgent
-              ? 'bg-[#FACC15] text-[#09090B]'
-              : 'bg-[#09090B] border border-[#27272A] text-[#A1A1AA]'
-          }`}
-        >
-          #{index}
-        </div>
-
-        <div className="space-y-1.5 min-w-0 flex-1">
-          {/* Top Tags Line */}
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="text-xs font-mono font-bold text-[#FACC15]">
-              {caseItem.cnrNumber}
-            </span>
-            <span className="px-2 py-0.5 text-[11px] font-semibold rounded bg-[#09090B] border border-[#27272A] text-[#FAFAFA]">
-              {caseItem.category}
-            </span>
-            <span className="px-2 py-0.5 text-[11px] font-semibold rounded bg-[#09090B] border border-[#27272A] text-[#A1A1AA]">
-              {caseItem.originalLanguage}
-            </span>
-
-            {caseItem.clusterTag && (
-              <span className="px-2 py-0.5 text-[11px] font-extrabold rounded bg-[#FACC15]/15 text-[#FACC15] border border-[#FACC15]/40">
-                {caseItem.clusterTag}
-              </span>
-            )}
-
-            {caseItem.manualBump !== 0 && (
-              <span className="px-2 py-0.5 text-[10px] font-bold rounded bg-blue-500/15 text-blue-300 border border-blue-500/30">
-                Judge Adjusted
-              </span>
-            )}
+    <motion.div
+      layout="position"
+      initial={false}
+      whileHover={{ x: 4 }}
+      transition={{ type: 'spring', stiffness: 420, damping: 34 }}
+      className="group flex flex-col justify-between gap-4 border-b border-white/[0.07] py-5 transition-colors last:border-b-0 hover:bg-white/[0.015] lg:flex-row lg:items-center"
+    >
+      <div className="flex min-w-0 flex-1 items-start gap-4">
+        <span className={`font-mono-tech mt-1 w-7 shrink-0 text-right text-xs ${isUrgent ? 'text-[#F0CF78]' : 'text-[#696B72]'}`}>
+          {String(index).padStart(2, '0')}
+        </span>
+        <div className="min-w-0 flex-1 space-y-1.5">
+          <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
+            <span className="font-mono-tech text-[11px] text-[#D9B45A]">{caseItem.cnrNumber}</span>
+            <span className="text-[10px] text-[#A1A1AA]">{caseItem.category}</span>
+            <span className="text-[10px] text-[#696B72]">{caseItem.originalLanguage}</span>
+            {caseItem.clusterTag && <span className="text-[10px] text-[#D9B45A]">{caseItem.clusterTag}</span>}
+            {caseItem.manualBump !== 0 && <span className="text-[10px] text-sky-300">Judge adjusted</span>}
           </div>
-
-          {/* Case Title */}
-          <h3 className="text-sm sm:text-base font-bold text-[#FAFAFA] truncate">
-            {caseItem.title}
-          </h3>
-
-          {/* Bottom Metrics Line */}
-          <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-[#A1A1AA]">
-            <span>
-              Filed: <strong className="text-[#FAFAFA]">{caseItem.filingDate}</strong> ({caseItem.pendencyDays} days pending)
-            </span>
-            <span>
-              Est. Slot: <strong className="text-[#FAFAFA]">{caseItem.estimatedMinutes} mins</strong>
-            </span>
+          <h3 className="truncate text-sm font-medium text-[#F4F2EC] sm:text-base">{caseItem.title}</h3>
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] text-[#8C8D94]">
+            <span>Filed: <strong className="font-mono-tech font-normal text-[#C3C2BC]">{caseItem.filingDate}</strong></span>
+            <span><strong className="font-mono-tech font-normal text-[#C3C2BC]">{caseItem.pendencyDays}</strong> days pending</span>
+            <span>Slot: <strong className="font-mono-tech font-normal text-[#C3C2BC]">{caseItem.estimatedMinutes} min</strong></span>
             {isHighRisk ? (
-              <span className="text-orange-400 font-bold flex items-center gap-1">
-                <AlertTriangle className="w-3.5 h-3.5" />
-                {caseItem.adjournmentRisk}% Adjournment Risk
+              <span className="flex items-center gap-1 text-orange-300">
+                <AlertTriangle className="h-3 w-3" />
+                <span className="font-mono-tech">{caseItem.adjournmentRisk}%</span> adjournment risk
               </span>
             ) : (
-              <span className="text-emerald-400 font-semibold flex items-center gap-1">
-                <CheckCircle2 className="w-3.5 h-3.5" />
-                Ready ({100 - caseItem.adjournmentRisk}% Readiness)
+              <span className="flex items-center gap-1 text-emerald-300">
+                <CheckCircle2 className="h-3 w-3" />
+                <span className="font-mono-tech">{100 - caseItem.adjournmentRisk}%</span> readiness
               </span>
             )}
           </div>
         </div>
       </div>
 
-      {/* Right Score & Action Controls */}
-      <div className="flex flex-wrap items-center gap-2.5 shrink-0">
-        {/* CUI Score Pill with Interactive Breakdown Popover */}
+      <div className="flex flex-wrap items-center gap-2 pl-11 lg:pl-0">
         <CuiScoreModal
           caseItem={caseItem}
           showBreakdown={showBreakdown}
           onToggle={() => setActiveTooltipId(showBreakdown ? null : caseItem.id)}
           onClose={() => setActiveTooltipId(null)}
         />
-
-        {/* 1-Page AI Brief Trigger */}
         <button
           onClick={() => onOpenBrief(caseItem)}
-          className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-[#FACC15] hover:bg-[#EAB308] text-[#09090B] text-xs font-extrabold transition cursor-pointer"
+          className="inline-flex items-center gap-1.5 rounded-lg border border-[#D9B45A]/25 px-3 py-2 text-xs font-semibold text-[#F0CF78] transition hover:bg-[#D9B45A]/[0.08]"
         >
-          <FileText className="w-3.5 h-3.5 stroke-[2.5]" />
+          <FileText className="h-3.5 w-3.5" />
           1-Page AI Brief
         </button>
-
-        {/* Human-in-the-Loop Override Buttons */}
-        <div className="inline-flex rounded-lg bg-[#09090B] border border-[#27272A] overflow-hidden">
+        <div className="inline-flex overflow-hidden rounded-lg border border-white/[0.07]">
           <button
             onClick={() => onBump(caseItem)}
-            className="p-2 text-[#A1A1AA] hover:text-[#FACC15] hover:bg-[#141417] transition cursor-pointer"
+            className="p-2 text-[#8C8D94] transition hover:bg-white/[0.04] hover:text-[#F0CF78]"
             title="Bump to Top Priority"
           >
-            <ArrowUp className="w-4 h-4" />
+            <ArrowUp className="h-4 w-4" />
           </button>
-          <div className="w-px bg-[#27272A]" />
+          <span className="w-px bg-white/[0.07]" />
           <button
             onClick={() => onDefer(caseItem)}
-            className="p-2 text-[#A1A1AA] hover:text-orange-400 hover:bg-[#141417] transition cursor-pointer"
+            className="p-2 text-[#8C8D94] transition hover:bg-white/[0.04] hover:text-orange-300"
             title="Defer Hearing Slot"
           >
-            <ArrowDown className="w-4 h-4" />
+            <ArrowDown className="h-4 w-4" />
           </button>
         </div>
       </div>
-    </div>
+    </motion.div>
   );
 }

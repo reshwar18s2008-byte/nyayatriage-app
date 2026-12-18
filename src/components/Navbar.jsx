@@ -1,5 +1,4 @@
 import {
-  ChevronDown,
   FileCheck2,
   Gavel,
   Languages,
@@ -8,7 +7,10 @@ import {
   Search,
   X
 } from 'lucide-react';
+import { motion } from 'motion/react';
 import { CATEGORIES } from '../data/mockCases.js';
+
+const languages = ['All', 'Kannada', 'Hindi', 'Tamil', 'English'];
 
 export default function Navbar({
   handleResetDataset,
@@ -22,139 +24,134 @@ export default function Navbar({
   setSelectedCategory
 }) {
   return (
-      <header className="sticky top-0 z-30 bg-[#09090B]/95 backdrop-blur-md border-b border-[#27272A]">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 py-3.5">
-          <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
-            {/* Brand Title */}
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-3">
-                <div className="w-10 h-10 rounded-lg bg-[#FACC15] flex items-center justify-center shadow-lg shadow-yellow-500/20">
-                  <Scale className="w-6 h-6 text-[#09090B] stroke-[2.5]" />
-                </div>
-                <div>
-                  <div className="flex items-center gap-2">
-                    <h1 className="text-lg sm:text-xl font-extrabold tracking-tight text-[#FAFAFA]">
-                      NYAYATRIAGE <span className="text-[#FACC15]">AI</span>
-                    </h1>
-                    <span className="hidden sm:inline-block text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded bg-[#FACC15]/15 text-[#FACC15] border border-[#FACC15]/30">
-                      e-Courts Triage v2.4
-                    </span>
-                  </div>
-                  <p className="text-xs text-[#A1A1AA]">
-                    Automated Court Case Prioritizer & Delay Reduction Engine
-                  </p>
-                </div>
+    <header className="sticky top-3 z-30 px-3 sm:px-6">
+      <div className="obsidian-panel mx-auto max-w-[1420px] rounded-2xl">
+        <div className="flex flex-col gap-4 px-4 py-4 sm:px-6">
+          <div className="flex flex-wrap items-center justify-between gap-4">
+            <div className="flex min-w-0 items-center gap-3">
+              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-[#D9B45A]/25 bg-[#D9B45A]/[0.08]">
+                <Scale className="h-5 w-5 text-[#D9B45A]" />
               </div>
-
-              {/* Mobile Reset Button */}
-              <button
-                onClick={handleResetDataset}
-                className="lg:hidden inline-flex items-center gap-1.5 text-xs font-medium px-2.5 py-1.5 rounded-md bg-[#141417] border border-[#27272A] text-[#A1A1AA] hover:text-[#FACC15] hover:border-[#FACC15]/50 transition"
-                title="Reset 100 Case Files"
-              >
-                <RotateCcw className="w-3.5 h-3.5" />
-                Reset
-              </button>
+              <div className="min-w-0">
+                <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
+                  <h1 className="font-display text-2xl leading-none tracking-wide text-[#F4F2EC] sm:text-3xl">
+                    NYAYATRIAGE <span className="text-[#D9B45A]">AI</span>
+                  </h1>
+                  <span className="font-mono-tech text-[9px] uppercase tracking-[0.14em] text-[#8C8D94]">
+                    e-Courts Triage · v2.4
+                  </span>
+                </div>
+                <p className="mt-1 hidden text-[11px] text-[#8C8D94] sm:block">
+                  Automated Court Case Prioritizer &amp; Delay Reduction Engine
+                </p>
+              </div>
             </div>
 
-            {/* Center Role Toggle Pill */}
-            <div className="flex items-center gap-3 self-start lg:self-center">
-              <div className="inline-flex p-1 rounded-lg bg-[#141417] border border-[#27272A]">
-                <button
-                  onClick={() => handleRoleSwitch('judge')}
-                  className={`flex items-center gap-2 px-3.5 py-1.5 rounded-md text-xs sm:text-sm font-bold transition-all ${
-                    role === 'judge'
-                      ? 'bg-[#FACC15] text-[#09090B] shadow-sm'
-                      : 'text-[#A1A1AA] hover:text-[#FAFAFA]'
-                  }`}
-                >
-                  <Gavel className="w-4 h-4" />
-                  Presiding Judge View
-                </button>
-                <button
-                  onClick={() => handleRoleSwitch('clerk')}
-                  className={`flex items-center gap-2 px-3.5 py-1.5 rounded-md text-xs sm:text-sm font-bold transition-all ${
-                    role === 'clerk'
-                      ? 'bg-[#FACC15] text-[#09090B] shadow-sm'
-                      : 'text-[#A1A1AA] hover:text-[#FAFAFA]'
-                  }`}
-                >
-                  <FileCheck2 className="w-4 h-4" />
-                  Registry Clerk View
-                </button>
+            <div className="flex items-center gap-2">
+              <div className="inline-flex items-center gap-1 rounded-xl border border-white/[0.07] bg-black/20 p-1">
+                {[
+                  { id: 'judge', label: 'Presiding Judge', Icon: Gavel },
+                  { id: 'clerk', label: 'Registry Clerk', Icon: FileCheck2 }
+                ].map(({ id, label, Icon }) => (
+                  <button
+                    key={id}
+                    onClick={() => handleRoleSwitch(id)}
+                    className={`relative isolate flex items-center gap-2 rounded-lg px-3 py-2 text-xs font-semibold transition-colors ${
+                      role === id ? 'text-[#F0CF78]' : 'text-[#8C8D94] hover:text-[#F4F2EC]'
+                    }`}
+                  >
+                    {role === id && (
+                      <motion.span
+                        layoutId="active-role-toggle"
+                        className="absolute inset-0 -z-10 rounded-lg border border-[#D9B45A]/25 bg-[#D9B45A]/[0.08]"
+                        transition={{ type: 'spring', stiffness: 440, damping: 34 }}
+                      />
+                    )}
+                    <Icon className="h-3.5 w-3.5" />
+                    <span className="hidden sm:inline">{label}</span>
+                    <span className="sm:hidden">{id === 'judge' ? 'Judge' : 'Clerk'}</span>
+                  </button>
+                ))}
               </div>
-
-              {/* Desktop Reset 100 Cases */}
               <button
                 onClick={handleResetDataset}
-                className="hidden lg:inline-flex items-center gap-1.5 text-xs font-semibold px-3 py-2 rounded-lg bg-[#141417] border border-[#27272A] text-[#A1A1AA] hover:text-[#FACC15] hover:border-[#FACC15]/50 transition"
+                className="inline-flex items-center gap-2 rounded-lg border border-white/[0.07] px-3 py-2 text-xs font-medium text-[#A1A1AA] transition hover:border-[#D9B45A]/30 hover:text-[#F0CF78]"
                 title="Restore initial 100 seeded cases"
               >
-                <RotateCcw className="w-3.5 h-3.5" />
-                Reset 100 Cases
+                <RotateCcw className="h-3.5 w-3.5" />
+                <span className="hidden sm:inline">Reset docket</span>
               </button>
             </div>
           </div>
 
-          {/* Search & Filter Ribbon */}
-          <div className="mt-3.5 pt-3 border-t border-[#27272A]/80 flex flex-col md:flex-row items-stretch md:items-center gap-3">
-            {/* Search Box */}
-            <div className="relative flex-1">
-              <Search className="w-4 h-4 text-[#A1A1AA] absolute left-3 top-1/2 -translate-y-1/2" />
+          <div className="flex flex-col gap-3 border-t border-white/[0.07] pt-3 lg:flex-row lg:items-center">
+            <div className="relative min-w-[220px] flex-1">
+              <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#8C8D94]" />
               <input
                 type="text"
                 value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Search across 100 cases by CNR (KA-BLR-...), Party Name, BNS/IPC Statute, or Batch..."
-                className="w-full pl-9 pr-8 py-2 bg-[#141417] border border-[#27272A] rounded-lg text-xs sm:text-sm text-[#FAFAFA] placeholder-[#A1A1AA] focus:outline-none focus:border-[#FACC15] transition"
+                onChange={(event) => setSearchQuery(event.target.value)}
+                placeholder="Search CNR, party, statute, or batch…"
+                className="w-full rounded-lg border border-white/[0.07] bg-black/20 py-2 pl-9 pr-9 text-xs text-[#F4F2EC] placeholder:text-[#777980] focus:border-[#D9B45A]/45 focus:outline-none"
               />
               {searchQuery && (
                 <button
                   onClick={() => setSearchQuery('')}
-                  className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[#A1A1AA] hover:text-[#FAFAFA]"
+                  aria-label="Clear search"
+                  className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[#8C8D94] hover:text-[#F4F2EC]"
                 >
-                  <X className="w-4 h-4" />
+                  <X className="h-4 w-4" />
                 </button>
               )}
             </div>
 
-            {/* Language Filter Dropdown */}
-            <div className="flex items-center gap-2">
-              <div className="relative">
-                <Languages className="w-4 h-4 text-[#FACC15] absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-                <select
-                  value={selectedLang}
-                  onChange={(e) => setSelectedLang(e.target.value)}
-                  className="pl-8 pr-7 py-2 bg-[#141417] border border-[#27272A] rounded-lg text-xs font-semibold text-[#FAFAFA] focus:outline-none focus:border-[#FACC15] appearance-none cursor-pointer"
-                >
-                  <option value="All">All Languages (100)</option>
-                  <option value="Kannada">Kannada (à²•à²¨à³à²¨à²¡)</option>
-                  <option value="Hindi">Hindi (à¤¹à¤¿à¤¨à¥à¤¦à¥€)</option>
-                  <option value="Tamil">Tamil (à®¤à®®à®¿à®´à¯)</option>
-                  <option value="English">English</option>
-                </select>
-                <ChevronDown className="w-3.5 h-3.5 text-[#A1A1AA] absolute right-2 top-1/2 -translate-y-1/2 pointer-events-none" />
+            <div className="flex min-w-0 flex-col gap-2 sm:flex-row sm:items-center">
+              <div className="flex items-center gap-1 overflow-x-auto pb-1 sm:pb-0" aria-label="Filter by language">
+                <Languages className="mr-1 h-3.5 w-3.5 shrink-0 text-[#8C8D94]" />
+                {languages.map((language) => (
+                  <button
+                    key={language}
+                    onClick={() => setSelectedLang(language)}
+                    className={`relative isolate whitespace-nowrap rounded-md px-2.5 py-1.5 text-[11px] transition-colors ${
+                      selectedLang === language ? 'text-[#F0CF78]' : 'text-[#8C8D94] hover:text-[#F4F2EC]'
+                    }`}
+                  >
+                    {selectedLang === language && (
+                      <motion.span
+                        layoutId="active-language-filter"
+                        className="absolute inset-0 -z-10 rounded-md border border-[#D9B45A]/25 bg-[#D9B45A]/[0.08]"
+                        transition={{ type: 'spring', stiffness: 420, damping: 32 }}
+                      />
+                    )}
+                    {language}
+                  </button>
+                ))}
               </div>
-            </div>
 
-            {/* Category Pills */}
-            <div className="flex items-center gap-1.5 overflow-x-auto pb-1 md:pb-0 no-scrollbar">
-              {['All', ...CATEGORIES].map((cat) => (
-                <button
-                  key={cat}
-                  onClick={() => setSelectedCategory(cat)}
-                  className={`px-2.5 py-1.5 rounded-md text-xs font-semibold whitespace-nowrap transition ${
-                    selectedCategory === cat
-                      ? 'bg-[#FACC15] text-[#09090B]'
-                      : 'bg-[#141417] text-[#A1A1AA] border border-[#27272A] hover:text-[#FAFAFA]'
-                  }`}
-                >
-                  {cat}
-                </button>
-              ))}
+              <div className="flex min-w-0 items-center gap-1 overflow-x-auto pb-1 sm:pb-0" aria-label="Filter by category">
+                {['All', ...CATEGORIES].map((category) => (
+                  <button
+                    key={category}
+                    onClick={() => setSelectedCategory(category)}
+                    className={`relative isolate whitespace-nowrap rounded-md px-2.5 py-1.5 text-[11px] transition-colors ${
+                      selectedCategory === category ? 'text-[#F0CF78]' : 'text-[#8C8D94] hover:text-[#F4F2EC]'
+                    }`}
+                  >
+                    {selectedCategory === category && (
+                      <motion.span
+                        layoutId="active-category-filter"
+                        className="absolute inset-x-2 bottom-0 -z-10 h-px bg-[#D9B45A]"
+                        transition={{ type: 'spring', stiffness: 420, damping: 32 }}
+                      />
+                    )}
+                    {category}
+                  </button>
+                ))}
+              </div>
             </div>
           </div>
         </div>
-      </header>
+      </div>
+    </header>
   );
 }

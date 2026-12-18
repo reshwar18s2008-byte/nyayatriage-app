@@ -2,13 +2,11 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertTriangle,
   CheckCircle2,
-  Clock,
   Gavel,
   Languages,
-  Layers,
-  Scale,
   Sparkles
 } from 'lucide-react';
+import { AnimatePresence, motion } from 'motion/react';
 import {
   generateMockDocket,
   INTAKE_PRESETS,
@@ -21,6 +19,7 @@ import CauseListTable from './components/CauseListTable.jsx';
 import BriefSplitView from './components/BriefSplitView.jsx';
 import MultilingualIntake from './components/MultilingualIntake.jsx';
 import DelayRadar from './components/DelayRadar.jsx';
+import TiltCard from './components/TiltCard.jsx';
 
 // ============================================================================
 // APP STATE AND PERSISTENCE
@@ -346,11 +345,19 @@ export default function App() {
   }, [cases]);
 
   return (
-    <div className="min-h-screen bg-[#09090B] text-[#FAFAFA] font-sans selection:bg-[#FACC15] selection:text-[#09090B]">
+    <div className="relative isolate min-h-screen bg-[#060607] text-[#F4F2EC] font-sans selection:bg-[#D9B45A]/30 selection:text-[#F4F2EC]">
+      <div
+        aria-hidden="true"
+        className="pointer-events-none fixed inset-x-0 top-0 z-0 h-[680px]"
+        style={{
+          background:
+            'radial-gradient(ellipse at 50% 0%, rgba(217,180,90,0.06), transparent 68%)'
+        }}
+      />
       {/* TOAST NOTIFICATION */}
       {toastMessage && (
-        <div className="fixed bottom-5 right-5 z-50 flex items-center gap-3 bg-[#141417] border border-[#FACC15] text-[#FAFAFA] px-4 py-3 rounded-lg shadow-2xl shadow-yellow-500/10 animate-fade-in">
-          <Sparkles className="w-5 h-5 text-[#FACC15] shrink-0" />
+        <div className="obsidian-panel fixed bottom-5 right-5 z-50 flex items-center gap-3 rounded-xl px-4 py-3 text-[#FAFAFA]">
+          <Sparkles className="w-5 h-5 text-[#D9B45A] shrink-0" />
           <span className="text-sm font-medium">{toastMessage}</span>
         </div>
       )}
@@ -376,130 +383,81 @@ export default function App() {
       <main className="max-w-7xl mx-auto px-4 sm:px-6 py-6 space-y-6">
         {/* EXECUTIVE KPI RIBBON */}
         <section className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-          <div className="bg-[#141417] border border-[#27272A] hover:border-[#FACC15]/40 rounded-xl p-4 transition">
-            <div className="flex items-center justify-between">
-              <span className="text-xs font-semibold uppercase tracking-wider text-[#A1A1AA]">
-                Total Pending Docket
-              </span>
-              <div className="p-2 rounded-lg bg-[#FACC15]/10 text-[#FACC15]">
-                <Layers className="w-4 h-4" />
+          <TiltCard className="rounded-2xl p-5 sm:p-6">
+            <div className="flex min-h-36 flex-col justify-between">
+              <span className="text-[11px] font-semibold uppercase tracking-[0.16em] text-[#8C8D94]">Total Pending Docket</span>
+              <div className="mt-5 flex items-baseline gap-3">
+                <span className="font-mono-tech text-5xl text-[#F4F2EC]">{kpis.total}</span>
+                <span className="text-xs text-[#8C8D94]">digitized files</span>
               </div>
+              <p className="mt-2 text-[11px] text-[#8C8D94]">
+                Showing <span className="font-mono-tech text-[#D9B45A]">{filteredCases.length}</span> matching active filters
+              </p>
             </div>
-            <div className="mt-2 flex items-baseline gap-2">
-              <span className="text-3xl font-extrabold text-[#FAFAFA]">{kpis.total}</span>
-              <span className="text-xs text-[#A1A1AA]">digitized files</span>
-            </div>
-            <p className="mt-1 text-[11px] text-[#A1A1AA]">
-              Showing <span className="text-[#FACC15] font-semibold">{filteredCases.length}</span> matching active filters
-            </p>
-          </div>
+          </TiltCard>
 
-          <div className="bg-[#141417] border border-[#27272A] hover:border-[#FACC15]/40 rounded-xl p-4 transition">
-            <div className="flex items-center justify-between">
-              <span className="text-xs font-semibold uppercase tracking-wider text-[#A1A1AA]">
-                Urgent / Bail Priority
-              </span>
-              <div className="p-2 rounded-lg bg-[#FACC15]/10 text-[#FACC15]">
-                <Scale className="w-4 h-4" />
+          <TiltCard className="rounded-2xl p-5 sm:p-6">
+            <div className="flex min-h-36 flex-col justify-between">
+              <span className="text-[11px] font-semibold uppercase tracking-[0.16em] text-[#8C8D94]">Urgent / Bail Priority</span>
+              <div className="mt-5 flex items-baseline gap-3">
+                <span className="font-mono-tech text-5xl text-[#F0CF78]">{kpis.urgentCount}</span>
+                <span className="font-mono-tech text-xs text-[#8C8D94]">CUI ≥ 80</span>
               </div>
+              <p className="mt-2 text-[11px] text-[#8C8D94]">Pinned to morning judicial slots</p>
             </div>
-            <div className="mt-2 flex items-baseline gap-2">
-              <span className="text-3xl font-extrabold text-[#FACC15]">{kpis.urgentCount}</span>
-              <span className="text-xs text-[#A1A1AA]">CUI Score â‰¥ 80</span>
-            </div>
-            <p className="mt-1 text-[11px] text-[#A1A1AA]">
-              Pinned to morning judicial slots
-            </p>
-          </div>
+          </TiltCard>
 
-          <div className="bg-[#141417] border border-[#27272A] hover:border-orange-500/40 rounded-xl p-4 transition">
-            <div className="flex items-center justify-between">
-              <span className="text-xs font-semibold uppercase tracking-wider text-[#A1A1AA]">
-                High Adjournment Risk
-              </span>
-              <div className="p-2 rounded-lg bg-orange-500/10 text-orange-400">
-                <AlertTriangle className="w-4 h-4" />
+          <TiltCard className="rounded-2xl p-5 sm:p-6">
+            <div className="flex min-h-36 flex-col justify-between">
+              <span className="text-[11px] font-semibold uppercase tracking-[0.16em] text-[#8C8D94]">High Adjournment Risk</span>
+              <div className="mt-5 flex items-baseline gap-3">
+                <span className="font-mono-tech text-5xl text-orange-300">{kpis.highRiskCount}</span>
+                <span className="font-mono-tech text-xs text-[#8C8D94]">Risk ≥ 70%</span>
               </div>
+              <p className="mt-2 text-[11px] text-[#8C8D94]">Held in pre-hearing compliance gate</p>
             </div>
-            <div className="mt-2 flex items-baseline gap-2">
-              <span className="text-3xl font-extrabold text-orange-400">{kpis.highRiskCount}</span>
-              <span className="text-xs text-[#A1A1AA]">Risk â‰¥ 70%</span>
-            </div>
-            <p className="mt-1 text-[11px] text-[#A1A1AA]">
-              Held in pre-hearing compliance gate
-            </p>
-          </div>
+          </TiltCard>
 
-          <div className="bg-[#141417] border border-[#FACC15]/30 rounded-xl p-4 shadow-lg shadow-yellow-500/5">
-            <div className="flex items-center justify-between">
-              <span className="text-xs font-semibold uppercase tracking-wider text-[#FACC15]">
-                Court Hours Saved
-              </span>
-              <div className="p-2 rounded-lg bg-[#FACC15] text-[#09090B]">
-                <Clock className="w-4 h-4" />
+          <TiltCard className="rounded-2xl p-5 sm:p-6">
+            <div className="flex min-h-36 flex-col justify-between">
+              <span className="text-[11px] font-semibold uppercase tracking-[0.16em] text-[#8C8D94]">Court Hours Saved</span>
+              <div className="mt-5 flex items-baseline gap-3">
+                <span className="font-mono-tech text-5xl text-[#F4F2EC]">{kpis.hoursSaved}</span>
+                <span className="font-mono-tech text-xs text-[#8C8D94]">hrs</span>
               </div>
+              <p className="mt-2 text-[11px] text-emerald-300">+34% throughput · semantic batch disposal</p>
             </div>
-            <div className="mt-2 flex items-baseline gap-2">
-              <span className="text-3xl font-extrabold text-[#FAFAFA]">{kpis.hoursSaved} hrs</span>
-              <span className="text-xs text-emerald-400 font-semibold">+34% throughput</span>
-            </div>
-            <p className="mt-1 text-[11px] text-[#A1A1AA]">
-              Via semantic batch disposal clustering
-            </p>
-          </div>
+          </TiltCard>
         </section>
 
         {/* WORKSPACE NAVIGATION TABS */}
-        <div className="flex flex-wrap items-center justify-between gap-4 border-b border-[#27272A] pb-3">
+        <div className="flex flex-wrap items-center justify-between gap-4 border-b border-white/[0.07] pb-3">
           <div className="flex flex-wrap items-center gap-2">
-            <button
-              onClick={() => setActiveTab('triage')}
-              className={`flex items-center gap-2 px-4 py-2.5 rounded-lg text-xs sm:text-sm font-bold transition ${
-                activeTab === 'triage'
-                  ? 'bg-[#FACC15] text-[#09090B] shadow-md shadow-yellow-500/10'
-                  : 'bg-[#141417] text-[#A1A1AA] border border-[#27272A] hover:text-[#FAFAFA]'
-              }`}
-            >
-              <Gavel className="w-4 h-4" />
-              1. Dynamic Cause-List & Triage Board
-              {role === 'judge' && (
-                <span className="ml-1 text-[10px] px-1.5 py-0.2 rounded bg-[#09090B]/20 font-extrabold">
-                  JUDGE PRIMARY
-                </span>
-              )}
-            </button>
-
-            <button
-              onClick={() => setActiveTab('intake')}
-              className={`flex items-center gap-2 px-4 py-2.5 rounded-lg text-xs sm:text-sm font-bold transition ${
-                activeTab === 'intake'
-                  ? 'bg-[#FACC15] text-[#09090B] shadow-md shadow-yellow-500/10'
-                  : 'bg-[#141417] text-[#A1A1AA] border border-[#27272A] hover:text-[#FAFAFA]'
-              }`}
-            >
-              <Languages className="w-4 h-4" />
-              2. Multilingual Intake & OCR Simulator
-              {role === 'clerk' && (
-                <span className="ml-1 text-[10px] px-1.5 py-0.2 rounded bg-[#09090B]/20 font-extrabold">
-                  CLERK PRIMARY
-                </span>
-              )}
-            </button>
-
-            <button
-              onClick={() => setActiveTab('radar')}
-              className={`flex items-center gap-2 px-4 py-2.5 rounded-lg text-xs sm:text-sm font-bold transition ${
-                activeTab === 'radar'
-                  ? 'bg-[#FACC15] text-[#09090B] shadow-md shadow-yellow-500/10'
-                  : 'bg-[#141417] text-[#A1A1AA] border border-[#27272A] hover:text-[#FAFAFA]'
-              }`}
-            >
-              <AlertTriangle className="w-4 h-4" />
-              3. Delay Prediction & Readiness Radar
-              <span className="ml-1 px-1.5 py-0.5 text-[10px] rounded-full bg-orange-500/20 text-orange-300 border border-orange-500/40">
-                {kpis.highRiskCount}
-              </span>
-            </button>
+            {[
+              { id: 'triage', label: 'Cause List & Triage', icon: Gavel, marker: role === 'judge' ? 'JUDGE PRIMARY' : null },
+              { id: 'intake', label: 'Multilingual Intake', icon: Languages, marker: role === 'clerk' ? 'CLERK PRIMARY' : null },
+              { id: 'radar', label: 'Delay Readiness Radar', icon: AlertTriangle, marker: null }
+            ].map(({ id, label, icon: Icon, marker }) => (
+              <button
+                key={id}
+                onClick={() => setActiveTab(id)}
+                className={`relative isolate flex items-center gap-2 rounded-lg px-4 py-2.5 text-xs sm:text-sm font-semibold transition-colors ${
+                  activeTab === id ? 'text-[#09090B]' : 'text-[#A1A1AA] hover:text-[#F4F2EC]'
+                }`}
+              >
+                {activeTab === id && (
+                  <motion.span
+                    layoutId="active-workspace-tab"
+                    className="absolute inset-0 -z-10 rounded-lg bg-[#D9B45A]"
+                    transition={{ type: 'spring', stiffness: 420, damping: 34 }}
+                  />
+                )}
+                <Icon className="w-4 h-4" />
+                {label}
+                {marker && <span className="text-[9px] font-bold tracking-wider opacity-70">{marker}</span>}
+                {id === 'radar' && <span className="font-mono-tech text-[10px]">{kpis.highRiskCount}</span>}
+              </button>
+            ))}
           </div>
 
           {publishedTimestamp && (
@@ -585,15 +543,29 @@ export default function App() {
       {/* ===================================================================== */}
       {/* JUDGE SIGN-OFF MODAL: APPROVE & PUBLISH CAUSE LIST                    */}
       {/* ===================================================================== */}
+      <AnimatePresence>
       {showPublishModal && (
-        <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="bg-[#141417] border border-[#FACC15] rounded-2xl max-w-md w-full p-6 space-y-5 shadow-2xl">
+        <motion.div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/65 p-4 backdrop-blur-md"
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          exit={{ opacity: 0 }}
+          onClick={() => setShowPublishModal(false)}
+        >
+          <motion.div
+            className="obsidian-panel w-full max-w-md space-y-5 rounded-2xl p-6 shadow-2xl"
+            initial={{ opacity: 0, scale: 0.94, rotateX: 8, y: 12 }}
+            animate={{ opacity: 1, scale: 1, rotateX: 0, y: 0 }}
+            exit={{ opacity: 0, scale: 0.96, rotateX: -5, y: 8 }}
+            transition={{ type: 'spring', stiffness: 260, damping: 24 }}
+            onClick={(event) => event.stopPropagation()}
+          >
             <div className="flex items-center gap-3">
-              <div className="p-2.5 rounded-xl bg-[#FACC15] text-[#09090B]">
+              <div className="rounded-xl border border-[#D9B45A]/25 bg-[#D9B45A]/[0.08] p-2.5 text-[#D9B45A]">
                 <Gavel className="w-6 h-6" />
               </div>
               <div>
-                <h3 className="text-base font-extrabold text-[#FAFAFA]">
+                <h3 className="font-display text-2xl text-[#F4F2EC]">
                   Approve & Publish Daily Cause List
                 </h3>
                 <p className="text-xs text-[#A1A1AA]">
@@ -602,22 +574,22 @@ export default function App() {
               </div>
             </div>
 
-            <div className="bg-[#09090B] border border-[#27272A] rounded-xl p-4 space-y-2.5 text-xs">
+            <div className="rounded-xl border border-white/[0.07] bg-black/20 p-4 space-y-2.5 text-xs">
               <div className="flex justify-between">
                 <span className="text-[#A1A1AA]">Ready Verified Docket Pool:</span>
-                <span className="font-bold text-[#FAFAFA]">{scheduledSummary.totalReady} Cases</span>
+                <span className="font-mono-tech text-[#FAFAFA]">{scheduledSummary.totalReady} Cases</span>
               </div>
               <div className="flex justify-between">
                 <span className="text-[#A1A1AA]">Allocated Today (Morning + Afternoon):</span>
-                <span className="font-bold text-[#FACC15]">{scheduledSummary.dailySlotCount} Top Priority Cases</span>
+                <span className="font-mono-tech text-[#D9B45A]">{scheduledSummary.dailySlotCount} Top Priority Cases</span>
               </div>
               <div className="flex justify-between">
                 <span className="text-[#A1A1AA]">Estimated Bench Hearing Duration:</span>
-                <span className="font-bold text-emerald-400">{scheduledSummary.estimatedHours} Hours</span>
+                <span className="font-mono-tech text-emerald-400">{scheduledSummary.estimatedHours} Hours</span>
               </div>
               <div className="flex justify-between">
                 <span className="text-[#A1A1AA]">Incomplete High-Risk Files Held Back:</span>
-                <span className="font-bold text-orange-400">{kpis.highRiskCount} Cases</span>
+                <span className="font-mono-tech text-orange-400">{kpis.highRiskCount} Cases</span>
               </div>
             </div>
 
@@ -628,7 +600,7 @@ export default function App() {
             <div className="flex items-center justify-end gap-3 pt-2">
               <button
                 onClick={() => setShowPublishModal(false)}
-                className="px-4 py-2 rounded-lg bg-[#09090B] border border-[#27272A] text-xs font-bold text-[#A1A1AA] hover:text-[#FAFAFA] cursor-pointer"
+                className="px-4 py-2 rounded-lg border border-white/[0.07] text-xs font-bold text-[#A1A1AA] hover:text-[#FAFAFA] cursor-pointer"
               >
                 Cancel
               </button>
@@ -642,14 +614,16 @@ export default function App() {
                   setShowPublishModal(false);
                   notify('Daily Cause List officially signed and published to e-Courts!');
                 }}
-                className="px-4 py-2 rounded-lg bg-[#FACC15] hover:bg-[#EAB308] text-[#09090B] text-xs font-extrabold cursor-pointer"
+                className="px-4 py-2 rounded-lg bg-[#D9B45A] hover:bg-[#F0CF78] text-[#09090B] text-xs font-extrabold cursor-pointer"
               >
                 Confirm & Sign Cause List
               </button>
             </div>
-          </div>
-        </div>
+          </motion.div>
+        </motion.div>
       )}
+      </AnimatePresence>
+      <div className="grain-overlay" aria-hidden="true" />
     </div>
   );
 }
