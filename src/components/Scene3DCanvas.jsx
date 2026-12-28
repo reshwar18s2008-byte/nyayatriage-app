@@ -29,7 +29,7 @@ export default function Scene3DCanvas({ intensity = 'hero' }) {
     }));
 
     const resize = () => {
-      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
       width = window.innerWidth;
       height = window.innerHeight;
       canvas.width = width * dpr;
@@ -37,6 +37,7 @@ export default function Scene3DCanvas({ intensity = 'hero' }) {
       canvas.style.width = `${width}px`;
       canvas.style.height = `${height}px`;
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      if (reduceMotion && !hidden) render(0);
     };
 
     const onMouse = (event) => {
@@ -48,7 +49,17 @@ export default function Scene3DCanvas({ intensity = 'hero' }) {
       scrollProgress = Math.max(0, Math.min(1, window.scrollY / max));
     };
     const onClick = (event) => ripples.push({ x: event.clientX, y: event.clientY, age: 0 });
-    const onVisibility = () => { hidden = document.hidden; };
+    const onVisibility = () => {
+      hidden = document.hidden;
+      if (hidden) {
+        window.cancelAnimationFrame(frame);
+        frame = 0;
+      } else if (reduceMotion) {
+        render(0);
+      } else if (!frame) {
+        frame = window.requestAnimationFrame(render);
+      }
+    };
 
     const rotatePoint = (point, yaw, pitch) => {
       let x = point[0];
@@ -109,7 +120,7 @@ export default function Scene3DCanvas({ intensity = 'hero' }) {
           }
         }
       }
-      projected.forEach((point, i) => {
+      projected.forEach((point) => {
         const bloom = point[3] > 20;
         ctx.fillStyle = bloom ? '#F3DAA0' : 'rgba(222,192,107,.32)';
         ctx.beginPath();
@@ -207,16 +218,16 @@ export default function Scene3DCanvas({ intensity = 'hero' }) {
     };
 
     const render = (time) => {
-      if (!hidden) {
-        camYaw += (mouseX * 0.24 - camYaw) * (reduceMotion ? 1 : 0.035);
-        camPitch += (mouseY * 0.16 - camPitch) * (reduceMotion ? 1 : 0.035);
-        ctx.clearRect(0, 0, width, height);
-        drawFloor(reduceMotion ? 0 : time);
-        drawAstrolabe(reduceMotion ? 1000 : time);
-        drawMotes();
-        drawRipples();
-      }
-      frame = window.requestAnimationFrame(render);
+      frame = 0;
+      if (hidden) return;
+      camYaw += (mouseX * 0.24 - camYaw) * (reduceMotion ? 1 : 0.035);
+      camPitch += (mouseY * 0.16 - camPitch) * (reduceMotion ? 1 : 0.035);
+      ctx.clearRect(0, 0, width, height);
+      drawFloor(reduceMotion ? 0 : time);
+      drawAstrolabe(reduceMotion ? 1000 : time);
+      drawMotes();
+      drawRipples();
+      if (!reduceMotion) frame = window.requestAnimationFrame(render);
     };
 
     resize();
@@ -226,7 +237,8 @@ export default function Scene3DCanvas({ intensity = 'hero' }) {
     window.addEventListener('scroll', onScroll, { passive: true });
     window.addEventListener('click', onClick);
     document.addEventListener('visibilitychange', onVisibility);
-    frame = window.requestAnimationFrame(render);
+    if (reduceMotion) render(0);
+    else frame = window.requestAnimationFrame(render);
 
     return () => {
       window.cancelAnimationFrame(frame);
@@ -238,5 +250,5 @@ export default function Scene3DCanvas({ intensity = 'hero' }) {
     };
   }, [intensity, reduceMotion]);
 
-  return <canvas ref={canvasRef} className="scene-3d-canvas" aria-hidden="true" />;
+  return <canvas ref={canvasRef} className="scene-3d-canvas pointer-events-none" aria-hidden="true" />;
 }

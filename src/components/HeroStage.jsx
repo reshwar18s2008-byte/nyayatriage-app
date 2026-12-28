@@ -27,12 +27,6 @@ export default function HeroStage({
 
   const jumpToCauseList = () => {
     setActiveTab('triage');
-    window.setTimeout(() => {
-      document.getElementById('cause-list-stage')?.scrollIntoView({
-        behavior: reduceMotion ? 'auto' : 'smooth',
-        block: 'start'
-      });
-    }, 80);
   };
 
   return (
@@ -120,16 +114,17 @@ export default function HeroStage({
                 { label: 'AI CUI', selected: priorityMode, value: true }
               ].map(({ label, selected, value }) => (
                 <button
+                  type="button"
                   key={label}
                   onClick={() => setPriorityMode(value)}
-                  className={`relative isolate rounded-md px-3 py-1.5 text-[9px] font-semibold tracking-wide transition-colors ${
+                  className={`relative z-10 isolate cursor-pointer whitespace-nowrap rounded-md px-3 py-1.5 text-[9px] font-semibold tracking-wide transition-colors ${
                     selected ? 'text-[#F3DAA0]' : 'text-[#777982] hover:text-[#F5F2EA]'
                   }`}
                 >
                   {selected && (
                     <motion.span
                       layoutId="hero-queue-toggle"
-                      className="absolute inset-0 -z-10 rounded-md border border-[#DEC06B]/20 bg-[#DEC06B]/[0.09]"
+                      className="pointer-events-none absolute inset-0 -z-10 rounded-md border border-[#DEC06B]/20 bg-[#DEC06B]/[0.09]"
                       transition={{ type: 'spring', stiffness: 420, damping: 32 }}
                     />
                   )}
@@ -164,27 +159,45 @@ export default function HeroStage({
               <line x1="90" x2="90" y1="37" y2="207" stroke="rgba(245,242,234,.09)" strokeWidth="1" />
               <line x1="370" x2="370" y1="37" y2="207" stroke="rgba(245,242,234,.09)" strokeWidth="1" />
               {docketDots.map((dot, index) => {
-                const slot = priorityMode ? dot.prioritySlot : dot.fifoSlot;
-                const targetX = priorityMode ? 370 : 90;
-                const targetY = 50 + slot * 16;
+                const fifoY = 50 + dot.fifoSlot * 16;
+                const priorityY = 50 + dot.prioritySlot * 16;
                 return (
-                  <motion.circle
-                    key={dot.id}
-                    cx={targetX}
-                    cy={targetY}
-                    r={index < 3 ? 5 : 4}
-                    fill={dotColor(dot.score)}
-                    initial={false}
-                    animate={{ cx: targetX, cy: targetY }}
-                    transition={{
-                      type: 'spring',
-                      stiffness: 88,
-                      damping: 15,
-                      mass: 0.72,
-                      delay: reduceMotion ? 0 : (index % 5) * 0.025
-                    }}
-                    style={{ filter: index < 3 ? `drop-shadow(0 0 5px ${dotColor(dot.score)}66)` : undefined }}
-                  />
+                  <g key={dot.id}>
+                    <motion.path
+                      d={`M 96 ${fifoY} C 178 ${fifoY}, 282 ${priorityY}, 364 ${priorityY}`}
+                      fill="none"
+                      stroke={dotColor(dot.score)}
+                      strokeWidth="1"
+                      strokeDasharray="3 7"
+                      initial={false}
+                      animate={{ opacity: priorityMode ? 0.38 : 0.14 }}
+                      transition={{ duration: reduceMotion ? 0 : 0.24, ease: 'easeOut' }}
+                    />
+                    <motion.circle
+                      cx="90"
+                      cy={fifoY}
+                      r={index < 3 ? 5 : 4}
+                      fill={dotColor(dot.score)}
+                      stroke={priorityMode ? 'rgba(255,255,255,.18)' : '#F3DAA0'}
+                      strokeWidth={priorityMode ? 0.5 : 1}
+                      initial={false}
+                      animate={{ opacity: priorityMode ? 0.64 : 1, scale: priorityMode ? 0.92 : 1 }}
+                      transition={{ duration: reduceMotion ? 0 : 0.24, ease: 'easeOut' }}
+                      style={{ transformBox: 'fill-box', transformOrigin: 'center', filter: index < 3 ? `drop-shadow(0 0 5px ${dotColor(dot.score)}66)` : undefined }}
+                    />
+                    <motion.circle
+                      cx="370"
+                      cy={priorityY}
+                      r={index < 3 ? 5 : 4}
+                      fill={dotColor(dot.score)}
+                      stroke={priorityMode ? '#F3DAA0' : 'rgba(255,255,255,.18)'}
+                      strokeWidth={priorityMode ? 1 : 0.5}
+                      initial={false}
+                      animate={{ opacity: priorityMode ? 1 : 0.64, scale: priorityMode ? 1 : 0.92 }}
+                      transition={{ duration: reduceMotion ? 0 : 0.24, ease: 'easeOut' }}
+                      style={{ transformBox: 'fill-box', transformOrigin: 'center', filter: index < 3 ? `drop-shadow(0 0 5px ${dotColor(dot.score)}66)` : undefined }}
+                    />
+                  </g>
                 );
               })}
             </svg>

@@ -1,30 +1,33 @@
+import { useMemo, useState } from 'react';
+import { AnimatePresence, motion } from 'motion/react';
 import {
-  AlertTriangle,
   ArrowDown,
   ArrowUp,
-  CheckCircle2,
   ChevronDown,
   ChevronRight,
   FileText,
-  Info,
-  Languages,
+  Folder,
+  List,
+  RotateCcw,
   Search,
-  ShieldCheck
+  ShieldCheck,
+  X
 } from 'lucide-react';
-import { AnimatePresence, motion } from 'motion/react';
 import { CATEGORIES, LANGUAGES } from '../data/mockCases.js';
+import {
+  getCaseFolder,
+  getCaseStatus,
+  getCaseTier,
+  getFolderSummaryCounts,
+  groupCasesByFolder,
+  organizeCases,
+  paginateCases
+} from '../utils/caseOrganizer.js';
 import CuiScoreModal from './CuiScoreModal.jsx';
 
 export default function CauseListTable({
   activeTab,
   filteredCases,
-  groupClusters,
-  setGroupClusters,
-  clusteredViewData,
-  expandedClusters,
-  setExpandedClusters,
-  sortMode,
-  setSortMode,
   setShowPublishModal,
   activeTooltipId,
   setActiveTooltipId,
@@ -36,375 +39,283 @@ export default function CauseListTable({
   selectedLang,
   setSelectedLang,
   selectedCategory,
-  setSelectedCategory
+  setSelectedCategory,
+  caseStatusMap = {}
 }) {
+  const [activeTabKey, setActiveTabKey] = useState('All');
+  const [viewMode, setViewMode] = useState('List');
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(10);
+  const [sortMode, setSortMode] = useState('AI_CUI');
+  const [expandedFolders, setExpandedFolders] = useState({});
+  const [folderLimit, setFolderLimit] = useState({});
+
+  const withStatus = useMemo(() => (Array.isArray(filteredCases) ? filteredCases.map((caseItem) => ({
+    ...caseItem,
+    status: caseStatusMap[caseItem.id] || caseItem.status
+  })) : []), [filteredCases, caseStatusMap]);
+
+  const counts = useMemo(() => getFolderSummaryCounts(withStatus), [withStatus]);
+  const statusFilter = activeTabKey === 'Approved' ? 'APPROVED'
+    : activeTabKey === 'Deferred' ? 'DEFERRED'
+      : activeTabKey === 'Batch Clusters' ? 'BATCHABLE'
+        : 'All';
+  const tierFilter = activeTabKey === 'Critical' ? 'CRITICAL'
+    : activeTabKey === 'High Priority' ? 'HIGH'
+      : activeTabKey === 'Routine' ? 'ROUTINE'
+        : 'All';
+
+  const organized = useMemo(() => organizeCases(withStatus, {
+    tier: tierFilter,
+    language: selectedLang,
+    status: statusFilter,
+    query: searchQuery,
+    sortMode,
+    folder: 'All',
+    batchKey: ''
+  }).filter((caseItem) => selectedCategory === 'All' || caseItem.category === selectedCategory),
+  [withStatus, tierFilter, selectedLang, statusFilter, searchQuery, sortMode, selectedCategory]);
+
+  const pagination = paginateCases(organized, page, pageSize);
+
+  const resetFilters = () => {
+    setActiveTabKey('All');
+    setPage(1);
+    setSearchQuery('');
+    setSelectedLang('All');
+    setSelectedCategory('All');
+  };
+  const filterActive = activeTabKey !== 'All' || searchQuery || selectedLang !== 'All' || selectedCategory !== 'All';
+
+  const tabs = [
+    ['All', `All Files (${counts.All})`],
+    ['Critical', `Critical (${counts.Critical})`],
+    ['High Priority', `High Priority (${counts.High})`],
+    ['Routine', `Routine (${counts.Routine})`],
+    ['Batch Clusters', `Batch Clusters (${counts.Batchable})`],
+    ['Approved', `Approved (${counts.Approved})`],
+    ['Deferred', `Deferred (${counts.Deferred})`]
+  ];
+
+  if (activeTab !== 'triage') return null;
+
   return (
-    <>
-      {activeTab === 'triage' && (
-        <section id="cause-list-stage" className="scroll-mt-36 space-y-5">
-          <div className="obsidian-panel rounded-2xl p-3 sm:p-4">
-            <div className="flex flex-col gap-3 xl:flex-row xl:items-center">
-              <div className="inline-flex w-full items-center gap-0.5 overflow-x-auto rounded-xl border border-white/[0.07] bg-black/20 p-1 xl:w-auto">
-                {[
-                  { id: 'ai', label: 'AI CUI Priority', active: !groupClusters && sortMode === 'ai' },
-                  { id: 'fifo', label: 'Traditional FIFO', active: !groupClusters && sortMode === 'fifo' },
-                  { id: 'batch', label: 'Batch Clusters', active: groupClusters }
-                ].map(({ id, label, active }) => (
-                  <button
-                    key={id}
-                    onClick={() => {
-                      if (id === 'batch') {
-                        setGroupClusters((previous) => !previous);
-                      } else {
-                        setSortMode(id);
-                        setGroupClusters(false);
-                      }
-                    }}
-                    className={`relative isolate flex-1 whitespace-nowrap rounded-lg px-3 py-2 text-[10px] font-semibold transition-colors xl:flex-none ${
-                      active ? 'text-[#F3DAA0]' : 'text-[#858791] hover:text-[#F5F2EA]'
-                    }`}
-                  >
-                    {active && (
-                      <motion.span
-                        layoutId="active-sort-mode"
-                        className="absolute inset-0 -z-10 rounded-lg border border-[#DEC06B]/20 bg-[#DEC06B]/[0.09]"
-                        transition={{ type: 'spring', stiffness: 440, damping: 34 }}
-                      />
-                    )}
-                    {label}
-                  </button>
-                ))}
-              </div>
+    <section id="cause-list-stage" className="scroll-mt-36 space-y-4">
+      <div className="obsidian-panel rounded-2xl p-3 sm:p-4">
+        <div data-lenis-prevent className="flex gap-1 overflow-x-auto border-b border-white/[0.07] pb-2 no-scrollbar">
+          {tabs.map(([id, label]) => (
+            <button
+              key={id}
+              onClick={() => { setActiveTabKey(id); setPage(1); }}
+              aria-pressed={activeTabKey === id}
+              className={`relative isolate shrink-0 rounded-lg px-3 py-2 text-[10px] font-semibold transition-colors ${
+                activeTabKey === id ? 'text-[#F3DAA0]' : 'text-[#858791] hover:text-[#F5F2EA]'
+              }`}
+            >
+              {activeTabKey === id && (
+                <motion.span layoutId="organizer-tab" className="absolute inset-0 -z-10 rounded-lg border border-[#DEC06B]/20 bg-[#DEC06B]/[0.09]" transition={{ type: 'spring', stiffness: 440, damping: 34 }} />
+              )}
+              {label}
+            </button>
+          ))}
+        </div>
 
-              <div className="relative min-w-[180px] flex-1">
-                <Search className="absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#777982]" />
-                <input
-                  type="search"
-                  value={searchQuery}
-                  onChange={(event) => setSearchQuery(event.target.value)}
-                  placeholder="Search CNR, party, statute…"
-                  className="w-full rounded-xl border border-white/[0.07] bg-black/20 py-2.5 pl-9 pr-3 text-[10px] text-[#F5F2EA] placeholder:text-[#5E6068] focus:border-[#DEC06B]/35 focus:outline-none"
-                  aria-label="Search docket"
-                />
-              </div>
+        <div className="mt-3 flex flex-col gap-2 xl:flex-row xl:items-center">
+          <div className="flex w-full items-center gap-0.5 overflow-x-auto rounded-xl border border-white/[0.07] bg-black/20 p-1 no-scrollbar xl:w-auto">
+            {[
+              ['AI_CUI', 'AI CUI Order'],
+              ['FIFO_OLDEST', 'Traditional FIFO'],
+              ['BATCHABLE', 'Batch Clusters']
+            ].map(([id, label]) => {
+              const active = id === 'BATCHABLE' ? activeTabKey === 'Batch Clusters' : sortMode === id;
+              return (
+                <button
+                  key={id}
+                  onClick={() => {
+                    if (id === 'BATCHABLE') { setActiveTabKey('Batch Clusters'); setPage(1); }
+                    else { setSortMode(id); setPage(1); }
+                  }}
+                  className={`relative isolate shrink-0 rounded-lg px-3 py-2 text-[10px] font-semibold ${active ? 'text-[#F3DAA0]' : 'text-[#858791] hover:text-[#F5F2EA]'}`}
+                >
+                  {active && <motion.span layoutId="organizer-sort" className="absolute inset-0 -z-10 rounded-lg border border-[#DEC06B]/20 bg-[#DEC06B]/[0.09]" />}
+                  {label}
+                </button>
+              );
+            })}
+          </div>
 
-              <button
-                onClick={() => setShowPublishModal(true)}
-                className="shimmer-cta inline-flex shrink-0 items-center justify-center gap-2 rounded-xl bg-[#DEC06B] px-4 py-2.5 text-[10px] font-bold text-[#18140B] transition hover:bg-[#F3DAA0]"
-              >
-                <ShieldCheck className="h-3.5 w-3.5" />
-                Approve &amp; Publish
+          <div className="relative min-w-[180px] flex-1">
+            <Search className="absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#777982]" />
+            <input
+              type="search"
+              value={searchQuery}
+              onChange={(event) => { setSearchQuery(event.target.value); setPage(1); }}
+              placeholder="Search CNR, title, party, folder…"
+              className="w-full rounded-xl border border-white/[0.07] bg-black/20 py-2.5 pl-9 pr-9 text-[10px] text-[#F5F2EA] outline-none focus:border-[#DEC06B]/35"
+            />
+            {searchQuery && (
+              <button onClick={() => { setSearchQuery(''); setPage(1); }} aria-label="Clear search" className="absolute right-2 top-1/2 -translate-y-1/2 rounded p-1 text-[#777982] hover:text-[#F3DAA0]"><X className="h-3.5 w-3.5" /></button>
+            )}
+          </div>
+
+          <select value={selectedCategory} onChange={(event) => { setSelectedCategory(event.target.value); setPage(1); }} className="rounded-xl border border-white/[0.07] bg-[#0B0C0F] px-3 py-2.5 text-[10px] text-[#C8C6BF] outline-none" aria-label="Category">
+            <option value="All">Category: All</option>
+            {CATEGORIES.map((category) => <option key={category} value={category}>{category}</option>)}
+          </select>
+          <select value={selectedLang} onChange={(event) => { setSelectedLang(event.target.value); setPage(1); }} className="rounded-xl border border-white/[0.07] bg-[#0B0C0F] px-3 py-2.5 text-[10px] text-[#C8C6BF] outline-none" aria-label="Language">
+            <option value="All">Language: All</option>
+            {LANGUAGES.map((language) => <option key={language} value={language}>{language}</option>)}
+          </select>
+
+          <div className="flex items-center rounded-xl border border-white/[0.07] bg-black/20 p-1">
+            {[
+              ['List', List],
+              ['Folders', Folder]
+            ].map(([id, Icon]) => (
+              <button key={id} onClick={() => setViewMode(id)} className={`relative isolate flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-[9px] ${viewMode === id ? 'text-[#F3DAA0]' : 'text-[#858791]'}`}>
+                {viewMode === id && <motion.span layoutId="organizer-view" className="absolute inset-0 -z-10 rounded-lg bg-[#DEC06B]/[0.09]" />}
+                <Icon className="h-3 w-3" />{id}
               </button>
-            </div>
-
-            <div className="mt-3 flex flex-col gap-2 border-t border-white/[0.065] pt-3 sm:flex-row sm:items-center">
-              <div className="flex min-w-0 items-center gap-2 overflow-x-auto no-scrollbar">
-                <span className="flex shrink-0 items-center gap-1.5 text-[8px] uppercase tracking-[0.12em] text-[#5E6068]">
-                  <Languages className="h-3 w-3" /> Language
-                </span>
-                {['All', ...LANGUAGES].map((language) => (
-                  <FilterChip
-                    key={language}
-                    label={language}
-                    active={selectedLang === language}
-                    layoutId="cause-language-filter"
-                    onClick={() => setSelectedLang(language)}
-                  />
-                ))}
-              </div>
-              <div className="hidden h-4 w-px shrink-0 bg-white/[0.08] sm:block" />
-              <div className="flex min-w-0 items-center gap-2 overflow-x-auto no-scrollbar">
-                <span className="shrink-0 text-[8px] uppercase tracking-[0.12em] text-[#5E6068]">Case type</span>
-                {['All', ...CATEGORIES].map((category) => (
-                  <FilterChip
-                    key={category}
-                    label={category}
-                    active={selectedCategory === category}
-                    layoutId="cause-category-filter"
-                    onClick={() => setSelectedCategory(category)}
-                  />
-                ))}
-              </div>
-            </div>
+            ))}
           </div>
-
-          <AnimatePresence mode="wait" initial={false}>
-            {sortMode === 'fifo' && (
-              <motion.div
-                key="fifo-banner"
-                initial={{ opacity: 0, y: -6 }}
-                animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0, y: -6 }}
-                className="flex items-start gap-3 rounded-xl border border-orange-400/20 bg-orange-400/[0.05] px-4 py-3 text-xs text-orange-100/80"
-              >
-                <Info className="mt-0.5 h-4 w-4 shrink-0 text-orange-300" />
-                <span>
-                  <strong className="text-orange-200">Comparison Mode · Legacy FIFO:</strong> Cases are ordered by filing age. Switch back to AI CUI Priority Order for urgency and readiness triage.
-                </span>
-              </motion.div>
-            )}
-          </AnimatePresence>
-
-          <AnimatePresence mode="wait" initial={false}>
-            {groupClusters && clusteredViewData ? (
-              <motion.div
-                key="clustered-case-list"
-                layout
-                initial={{ opacity: 0, y: 8 }}
-                animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0, y: -8 }}
-                className="space-y-6"
-              >
-                <div className="flex flex-wrap items-end justify-between gap-2">
-                  <div>
-                    <p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-[#D9B45A]">Batch intelligence</p>
-                    <h2 className="mt-1 font-display text-2xl text-[#F4F2EC]">
-                      Semantic disposal clusters <span className="font-mono-tech text-sm text-[#8C8D94]">/{Object.keys(clusteredViewData.batches).length}</span>
-                    </h2>
-                  </div>
-                  <span className="text-xs text-[#8C8D94]">Connected matters · fewer repetitive hearings</span>
-                </div>
-
-                {Object.entries(clusteredViewData.batches).map(([batchName, batchCases]) => {
-                  const isOpen = !!expandedClusters[batchName];
-                  const batchMins = batchCases.reduce((sum, item) => sum + item.estimatedMinutes, 0);
-                  const savedMins = Math.round(batchMins * 0.45);
-                  return (
-                    <motion.div layout key={batchName} className="obsidian-panel overflow-hidden rounded-2xl">
-                      <button
-                        onClick={() =>
-                          setExpandedClusters((previous) => ({
-                            ...previous,
-                            [batchName]: !previous[batchName]
-                          }))
-                        }
-                        className="flex w-full flex-wrap items-center justify-between gap-3 px-4 py-4 text-left transition hover:bg-white/[0.02] sm:px-5"
-                      >
-                        <div className="flex min-w-0 items-center gap-3">
-                          {isOpen ? (
-                            <ChevronDown className="h-4 w-4 shrink-0 text-[#D9B45A]" />
-                          ) : (
-                            <ChevronRight className="h-4 w-4 shrink-0 text-[#D9B45A]" />
-                          )}
-                          <div>
-                            <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-                              <span className="font-display text-xl text-[#F4F2EC]">{batchName}</span>
-                              <span className="font-mono-tech text-[10px] text-[#8C8D94]">{batchCases.length} connected files</span>
-                            </div>
-                            <p className="mt-1 text-[11px] text-[#8C8D94]">Common legal question · single-session batch hearing</p>
-                          </div>
-                        </div>
-                        <span className="font-mono-tech text-[11px] text-emerald-300">~{savedMins} min bench time saved</span>
-                      </button>
-                      <AnimatePresence initial={false}>
-                        {isOpen && (
-                          <motion.div
-                            key="batch-rows"
-                            initial={{ height: 0, opacity: 0 }}
-                            animate={{ height: 'auto', opacity: 1 }}
-                            exit={{ height: 0, opacity: 0 }}
-                            className="overflow-hidden"
-                          >
-                            <div className="border-t border-white/[0.07]">
-                              {batchCases.map((caseItem, index) => (
-                                <CaseRow
-                                  key={caseItem.id}
-                                  caseItem={caseItem}
-                                  index={index + 1}
-                                  activeTooltipId={activeTooltipId}
-                                  setActiveTooltipId={setActiveTooltipId}
-                                  onOpenBrief={openBriefModal}
-                                  onBump={handleBumpToTop}
-                                  onDefer={handleDeferSlot}
-                                />
-                              ))}
-                            </div>
-                          </motion.div>
-                        )}
-                      </AnimatePresence>
-                    </motion.div>
-                  );
-                })}
-
-                <div>
-                  <h3 className="mb-2 text-[10px] font-semibold uppercase tracking-[0.18em] text-[#8C8D94]">
-                    Individual prioritized cases <span className="font-mono-tech">· {clusteredViewData.standalone.length}</span>
-                  </h3>
-                  <div className="divide-y divide-white/[0.07]">
-                    {clusteredViewData.standalone.map((caseItem, index) => (
-                      <CaseRow
-                        key={caseItem.id}
-                        caseItem={caseItem}
-                        index={index + 1}
-                        activeTooltipId={activeTooltipId}
-                        setActiveTooltipId={setActiveTooltipId}
-                        onOpenBrief={openBriefModal}
-                        onBump={handleBumpToTop}
-                        onDefer={handleDeferSlot}
-                      />
-                    ))}
-                  </div>
-                </div>
-              </motion.div>
-            ) : (
-              <motion.div
-                key="flat-case-list"
-                layout
-                initial={{ opacity: 0, y: 8 }}
-                animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0, y: -8 }}
-                className="divide-y divide-white/[0.07]"
-              >
-                {filteredCases.length === 0 ? (
-                  <div className="obsidian-panel rounded-2xl p-12 text-center">
-                    <p className="text-sm font-semibold text-[#F4F2EC]">
-                      No case files match your current search or filter criteria.
-                    </p>
-                    <button
-                      onClick={() => {
-                        setSearchQuery('');
-                        setSelectedLang('All');
-                        setSelectedCategory('All');
-                      }}
-                      className="mt-4 rounded-lg border border-[#D9B45A]/30 px-4 py-2 text-xs font-semibold text-[#F0CF78] transition hover:bg-[#D9B45A]/[0.08]"
-                    >
-                      Clear all filters
-                    </button>
-                  </div>
-                ) : (
-                  filteredCases.map((caseItem, index) => (
-                    <CaseRow
-                      key={caseItem.id}
-                      caseItem={caseItem}
-                      index={index + 1}
-                      activeTooltipId={activeTooltipId}
-                      setActiveTooltipId={setActiveTooltipId}
-                      onOpenBrief={openBriefModal}
-                      onBump={handleBumpToTop}
-                      onDefer={handleDeferSlot}
-                    />
-                  ))
-                )}
-              </motion.div>
-            )}
-          </AnimatePresence>
-        </section>
-      )}
-    </>
-  );
-}
-
-function FilterChip({ label, active, layoutId, onClick }) {
-  return (
-    <button
-      onClick={onClick}
-      className={`relative isolate whitespace-nowrap rounded-md px-2 py-1 text-[9px] transition-colors ${
-        active ? 'text-[#F3DAA0]' : 'text-[#777982] hover:text-[#E5E2DA]'
-      }`}
-    >
-      {active && (
-        <motion.span
-          layoutId={layoutId}
-          className="absolute inset-0 -z-10 rounded-md border border-[#DEC06B]/18 bg-[#DEC06B]/[0.07]"
-          transition={{ type: 'spring', stiffness: 420, damping: 32 }}
-        />
-      )}
-      {label}
-    </button>
-  );
-}
-
-
-function CaseRow({
-  caseItem,
-  index,
-  activeTooltipId,
-  setActiveTooltipId,
-  onOpenBrief,
-  onBump,
-  onDefer
-}) {
-  const isUrgent = caseItem.cuiScore >= 80;
-  const isHighRisk = caseItem.adjournmentRisk >= 70;
-  const showBreakdown = activeTooltipId === caseItem.id;
-  const urgencyColor = caseItem.cuiScore >= 90 ? '#F06449' : isUrgent ? '#DEC06B' : '#6B7A90';
-
-  return (
-    <motion.div
-      layout="position"
-      initial={false}
-      whileHover={{ x: 4 }}
-      transition={{ type: 'spring', stiffness: 420, damping: 34 }}
-      className="group relative flex flex-col justify-between gap-4 border-b border-white/[0.07] py-5 pl-3 transition-colors last:border-b-0 hover:bg-white/[0.015] sm:pl-4 lg:flex-row lg:items-center"
-    >
-      <motion.span
-        aria-hidden="true"
-        className="absolute bottom-5 left-0 top-5 w-[2px] rounded-full opacity-55 transition-opacity group-hover:opacity-100"
-        style={{ backgroundColor: urgencyColor, boxShadow: `0 0 12px ${urgencyColor}55` }}
-      />
-      <div className="flex min-w-0 flex-1 items-start gap-4">
-        <span className={`font-mono-tech mt-1 w-7 shrink-0 text-right text-xs ${isUrgent ? 'text-[#F0CF78]' : 'text-[#696B72]'}`}>
-          {String(index).padStart(2, '0')}
-        </span>
-        <div className="min-w-0 flex-1 space-y-1.5">
-          <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
-            <span className="font-mono-tech text-[11px] text-[#D9B45A]">{caseItem.cnrNumber}</span>
-            <span className="text-[10px] text-[#A1A1AA]">{caseItem.category}</span>
-            <span className="text-[10px] text-[#696B72]">{caseItem.originalLanguage}</span>
-            {caseItem.clusterTag && <span className="text-[10px] text-[#D9B45A]">{caseItem.clusterTag}</span>}
-            {caseItem.manualBump !== 0 && <span className="text-[10px] text-sky-300">Judge adjusted</span>}
-          </div>
-          <h3 className="truncate text-sm font-medium text-[#F4F2EC] sm:text-base">{caseItem.title}</h3>
-          <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] text-[#8C8D94]">
-            <span>Filed: <strong className="font-mono-tech font-normal text-[#C3C2BC]">{caseItem.filingDate}</strong></span>
-            <span><strong className="font-mono-tech font-normal text-[#C3C2BC]">{caseItem.pendencyDays}</strong> days pending</span>
-            <span>Slot: <strong className="font-mono-tech font-normal text-[#C3C2BC]">{caseItem.estimatedMinutes} min</strong></span>
-            {isHighRisk ? (
-              <span className="flex items-center gap-1 text-orange-300">
-                <AlertTriangle className="h-3 w-3" />
-                <span className="font-mono-tech">{caseItem.adjournmentRisk}%</span> adjournment risk
-              </span>
-            ) : (
-              <span className="flex items-center gap-1 text-emerald-300">
-                <CheckCircle2 className="h-3 w-3" />
-                <span className="font-mono-tech">{100 - caseItem.adjournmentRisk}%</span> readiness
-              </span>
-            )}
-          </div>
+          {filterActive && (
+            <button onClick={resetFilters} className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-xl border border-white/[0.07] px-3 py-2.5 text-[9px] text-[#A1A1AA] hover:text-[#F3DAA0]"><RotateCcw className="h-3 w-3" />Reset Filters</button>
+          )}
+          <button onClick={() => setShowPublishModal(true)} className="shimmer-cta inline-flex shrink-0 items-center justify-center gap-2 rounded-xl bg-[#DEC06B] px-4 py-2.5 text-[10px] font-bold text-[#18140B]"><ShieldCheck className="h-3.5 w-3.5" />Approve &amp; Publish</button>
         </div>
       </div>
 
-      <div className="flex flex-wrap items-center gap-2 pl-11 lg:pl-0">
-        <CuiScoreModal
-          caseItem={caseItem}
-          showBreakdown={showBreakdown}
-          onToggle={() => setActiveTooltipId(showBreakdown ? null : caseItem.id)}
-          onClose={() => setActiveTooltipId(null)}
-        />
-        <button
-          onClick={() => onOpenBrief(caseItem)}
-          className="inline-flex items-center gap-1.5 rounded-lg border border-[#D9B45A]/25 px-3 py-2 text-xs font-semibold text-[#F0CF78] transition hover:bg-[#D9B45A]/[0.08]"
-        >
-          <FileText className="h-3.5 w-3.5" />
-          1-Page AI Brief
-        </button>
-        <div className="inline-flex overflow-hidden rounded-lg border border-white/[0.07]">
-          <button
-            onClick={() => onBump(caseItem)}
-            className="p-2 text-[#8C8D94] transition hover:bg-white/[0.04] hover:text-[#F0CF78]"
-            title="Bump to Top Priority"
-          >
-            <ArrowUp className="h-4 w-4" />
-          </button>
-          <span className="w-px bg-white/[0.07]" />
-          <button
-            onClick={() => onDefer(caseItem)}
-            className="p-2 text-[#8C8D94] transition hover:bg-white/[0.04] hover:text-orange-300"
-            title="Defer Hearing Slot"
-          >
-            <ArrowDown className="h-4 w-4" />
-          </button>
+      {organized.length === 0 ? (
+        <div className="obsidian-panel rounded-2xl p-10 text-center">
+          <p className="font-display text-xl text-[#F4F2EC]">No case files match these filters</p>
+          <p className="mt-2 text-xs text-[#777982]">Try removing a tier, language, category, or search term.</p>
+          <button onClick={resetFilters} className="mt-4 rounded-lg border border-[#D9B45A]/30 px-4 py-2 text-xs font-semibold text-[#F0CF78]">Reset All Filters</button>
         </div>
+      ) : viewMode === 'Folders' ? (
+        <FoldersView
+          cases={organized}
+          expandedFolders={expandedFolders}
+          setExpandedFolders={setExpandedFolders}
+          folderLimit={folderLimit}
+          setFolderLimit={setFolderLimit}
+          activeTooltipId={activeTooltipId}
+          setActiveTooltipId={setActiveTooltipId}
+          openBriefModal={openBriefModal}
+          handleBumpToTop={handleBumpToTop}
+          handleDeferSlot={handleDeferSlot}
+        />
+      ) : (
+        <div className="obsidian-panel overflow-hidden rounded-2xl">
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/[0.07] px-4 py-3">
+            <span className="text-[10px] text-[#8C8D94]">Showing <strong className="font-mono-tech text-[#C9C7BE]">{pagination.totalItems ? pagination.start + 1 : 0}–{pagination.end}</strong> of <strong className="font-mono-tech text-[#C9C7BE]">{pagination.totalItems}</strong> files</span>
+            <div className="flex items-center gap-2">
+              <span className="text-[9px] text-[#777982]">Rows</span>
+              {[10, 20, 50].map((size) => (
+                <button key={size} onClick={() => { setPageSize(size); setPage(1); }} className={`rounded-md border px-2 py-1 font-mono-tech text-[9px] ${pageSize === size ? 'border-[#DEC06B]/30 text-[#F3DAA0]' : 'border-white/[0.07] text-[#777982]'}`}>{size}</button>
+              ))}
+            </div>
+          </div>
+          <AnimatePresence mode="popLayout" initial={false}>
+            {pagination.items.map((caseItem, index) => (
+              <CaseRow key={caseItem.id} caseItem={caseItem} index={pagination.start + index + 1} activeTooltipId={activeTooltipId} setActiveTooltipId={setActiveTooltipId} onOpenBrief={openBriefModal} onBump={handleBumpToTop} onDefer={handleDeferSlot} />
+            ))}
+          </AnimatePresence>
+          <Pagination page={pagination.currentPage} totalPages={pagination.totalPages} onPage={setPage} />
+        </div>
+      )}
+    </section>
+  );
+}
+
+function FoldersView({ cases, expandedFolders, setExpandedFolders, folderLimit, setFolderLimit, ...rowProps }) {
+  const groups = groupCasesByFolder(cases);
+  const allExpanded = groups.every((group) => expandedFolders[group.id] !== undefined ? expandedFolders[group.id] : group === groups[0]);
+  return (
+    <div className="space-y-3">
+      <div className="flex justify-end">
+        <button onClick={() => setExpandedFolders(Object.fromEntries(groups.map((group, index) => [group.id, allExpanded ? false : index === 0])))} className="inline-flex items-center gap-1.5 rounded-lg border border-white/[0.07] px-3 py-2 text-[9px] text-[#A1A1AA]">
+          {allExpanded ? <ChevronRight className="h-3 w-3" /> : <ChevronDown className="h-3 w-3" />}{allExpanded ? 'Collapse All' : 'Expand All'}
+        </button>
+      </div>
+      {groups.map((group, index) => {
+        const open = expandedFolders[group.id] ?? (index === 0);
+        const limit = folderLimit[group.id] || 10;
+        return (
+          <motion.div layout key={group.id} className="obsidian-panel overflow-hidden rounded-2xl">
+            <button onClick={() => setExpandedFolders((prev) => ({ ...prev, [group.id]: !open }))} className="flex w-full items-center justify-between gap-3 px-4 py-4 text-left">
+              <div className="flex min-w-0 items-center gap-3">
+                {open ? <ChevronDown className="h-4 w-4 text-[#D9B45A]" /> : <ChevronRight className="h-4 w-4 text-[#D9B45A]" />}
+                <Folder className="h-4 w-4 text-[#777982]" />
+                <div className="min-w-0">
+                  <h3 className="truncate font-display text-lg text-[#F4F2EC]">{group.label}</h3>
+                  <p className="mt-1 text-[9px] text-[#777982]">{group.count} files · Critical {group.criticalCount} · Avg CUI <span className="font-mono-tech text-[#D9B45A]">{group.avgCui.toFixed(1)}</span></p>
+                </div>
+              </div>
+              {group.criticalCount > 0 && <span className="rounded-full border border-[#F06449]/20 bg-[#F06449]/[0.07] px-2 py-1 font-mono-tech text-[9px] text-[#F06449]">{group.criticalCount} critical</span>}
+            </button>
+            <AnimatePresence initial={false}>
+              {open && (
+                <motion.div initial={{ height: 0, opacity: 0 }} animate={{ height: 'auto', opacity: 1 }} exit={{ height: 0, opacity: 0 }} className="overflow-hidden">
+                  <div className="border-t border-white/[0.07]">
+                    {group.items.slice(0, limit).map((caseItem, itemIndex) => <CaseRow key={caseItem.id} caseItem={caseItem} index={itemIndex + 1} {...rowProps} />)}
+                    {group.items.length > limit && (
+                      <button onClick={() => setFolderLimit((prev) => ({ ...prev, [group.id]: limit + 10 }))} className="w-full border-t border-white/[0.07] py-3 text-[10px] font-semibold text-[#D9B45A]">Show more ({group.items.length - limit} remaining)</button>
+                    )}
+                  </div>
+                </motion.div>
+              )}
+            </AnimatePresence>
+          </motion.div>
+        );
+      })}
+    </div>
+  );
+}
+
+function Pagination({ page, totalPages, onPage }) {
+  const pages = Array.from({ length: totalPages }, (_, index) => index + 1).filter((value) => value === 1 || value === totalPages || Math.abs(value - page) <= 1);
+  return (
+    <div className="flex items-center justify-center gap-1 border-t border-white/[0.07] px-3 py-3">
+      <button disabled={page === 1} onClick={() => onPage(page - 1)} className="rounded-lg border border-white/[0.07] px-3 py-2 text-[9px] text-[#A1A1AA] disabled:opacity-35">Prev</button>
+      {pages.map((value, index) => (
+        <span key={value} className="flex items-center gap-1">
+          {index > 0 && value - pages[index - 1] > 1 && <span className="px-1 text-[9px] text-[#555762]">…</span>}
+          <button onClick={() => onPage(value)} className={`h-8 min-w-8 rounded-lg border text-[9px] ${page === value ? 'border-[#DEC06B]/30 bg-[#DEC06B]/[0.09] text-[#F3DAA0]' : 'border-white/[0.07] text-[#777982]'}`}>{value}</button>
+        </span>
+      ))}
+      <button disabled={page === totalPages} onClick={() => onPage(page + 1)} className="rounded-lg border border-white/[0.07] px-3 py-2 text-[9px] text-[#A1A1AA] disabled:opacity-35">Next</button>
+    </div>
+  );
+}
+
+function CaseRow({ caseItem, index, activeTooltipId, setActiveTooltipId, onOpenBrief, onBump, onDefer }) {
+  const tier = getCaseTier(caseItem);
+  const status = getCaseStatus(caseItem);
+  const urgencyColor = tier === 'CRITICAL' ? '#F06449' : tier === 'HIGH' ? '#E6B85C' : '#6B7A90';
+  const showBreakdown = activeTooltipId === caseItem.id;
+  return (
+    <motion.div layout="position" initial={{ opacity: 0, y: 5 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} className="group relative flex flex-col justify-between gap-3 border-b border-white/[0.07] py-4 pl-3 pr-3 transition-colors last:border-b-0 hover:bg-white/[0.015] sm:pl-4 lg:flex-row lg:items-center">
+      <motion.span aria-hidden="true" className="absolute bottom-4 left-0 top-4 w-[3px] rounded-full" style={{ backgroundColor: urgencyColor }} />
+      <div className="flex min-w-0 flex-1 items-start gap-3">
+        <span className={`font-mono-tech mt-0.5 w-8 shrink-0 text-right text-[11px] ${tier !== 'ROUTINE' ? 'text-[#F0CF78]' : 'text-[#696B72]'}`}>#{String(index).padStart(2, '0')}</span>
+        <div className="min-w-0 flex-1">
+          <h3 title={caseItem.title} className="line-clamp-1 truncate text-sm font-medium text-[#F4F2EC] sm:text-[15px]">{caseItem.title}</h3>
+          <div className="mt-1.5 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[9px] text-[#777982]">
+            <span className="font-mono-tech text-[#C9C7BE]">{caseItem.cnrNumber}</span>
+            <span>·</span><span>{getCaseFolder(caseItem)}</span>
+            <span>·</span><span className="font-mono-tech">{caseItem.pendencyDays || 0}d</span>
+            <span className="rounded border border-white/[0.07] px-1.5 py-0.5">{caseItem.originalLanguage}</span>
+            {status === 'APPROVED' && <span className="rounded-full border border-[#4CC38A]/20 px-1.5 py-0.5 text-[#4CC38A]">Approved</span>}
+            {status === 'DEFERRED' && <span className="rounded-full border border-[#F06449]/20 px-1.5 py-0.5 text-[#F06449]">Deferred</span>}
+            {caseItem.clusterTag && <span className="rounded-full border border-[#DEC06B]/20 px-1.5 py-0.5 text-[#D9B45A]">Batch</span>}
+          </div>
+        </div>
+      </div>
+      <div className="flex shrink-0 flex-wrap items-center gap-2 pl-11 lg:pl-0">
+        <CuiScoreModal caseItem={caseItem} showBreakdown={showBreakdown} onToggle={() => setActiveTooltipId(showBreakdown ? null : caseItem.id)} onClose={() => setActiveTooltipId(null)} />
+        <button onClick={() => onOpenBrief(caseItem)} className="inline-flex items-center gap-1.5 rounded-lg border border-[#D9B45A]/25 px-3 py-2 text-[10px] font-semibold text-[#F0CF78]"><FileText className="h-3.5 w-3.5" />1-Page Brief</button>
+        <button onClick={() => onBump(caseItem)} title="Bump to Top" className="rounded-lg border border-white/[0.07] p-2 text-[#777982] hover:text-[#F0CF78]"><ArrowUp className="h-3.5 w-3.5" /></button>
+        <button onClick={() => onDefer(caseItem)} title="Defer" className="rounded-lg border border-white/[0.07] p-2 text-[#777982] hover:text-[#F06449]"><ArrowDown className="h-3.5 w-3.5" /></button>
       </div>
     </motion.div>
   );

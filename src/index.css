@@ -38,6 +38,7 @@ body {
   -webkit-font-smoothing: antialiased;
   text-rendering: optimizeLegibility;
   overflow-x: clip;
+  scroll-behavior: auto;
 }
 
 body {
@@ -162,7 +163,14 @@ body {
   transform: translate(-50%, -50%);
 }
 .custom-cursor-core { width: 5px; height: 5px; background: #f3daa0; box-shadow: 0 0 12px rgba(243,218,160,.75); }
-.custom-cursor-ring { width: 30px; height: 30px; margin-left: -15px; margin-top: -15px; border: 1px solid rgba(243,218,160,.62); }
+.custom-cursor-ring { width: 22px; height: 22px; margin-left: -11px; margin-top: -11px; border: 1px solid rgba(243,218,160,.48); }
+
+@media (pointer: coarse) {
+  .custom-cursor-core,
+  .custom-cursor-ring {
+    display: none;
+  }
+}
 
 .landing-page { position: relative; z-index: 2; min-height: 100vh; overflow: clip; }
 .scroll-progress { position: fixed; inset: 0 0 auto 0; z-index: 120; height: 2px; transform-origin: left; background: linear-gradient(90deg,#9f7d38,#f3daa0); box-shadow: 0 0 12px rgba(243,218,160,.35); }

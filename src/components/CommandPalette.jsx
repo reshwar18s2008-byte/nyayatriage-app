@@ -74,6 +74,12 @@ export default function CommandPalette({
       run: () => setActiveTab('radar')
     },
     {
+      id: 'simulation',
+      label: 'Jump to Simulation',
+      detail: 'Replay court day or open the hardware desk-top twin',
+      run: () => setActiveTab('simulation')
+    },
+    {
       id: 'role',
       label: `Switch to ${role === 'judge' ? 'Registry Clerk' : 'Presiding Judge'}`,
       detail: 'Change workspace and role focus',

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { Component, useEffect, useMemo, useRef, useState } from 'react';
 import {
   CheckCircle2,
   Gavel,
@@ -28,6 +28,8 @@ import Scene3DCanvas from './components/Scene3DCanvas.jsx';
 import CustomCursor from './components/CustomCursor.jsx';
 import { MotionConfig } from 'motion/react';
 import SmoothScroll from './components/SmoothScroll.jsx';
+import SimulationStudio from './components/SimulationStudio.jsx';
+import { useLenis } from 'lenis/react';
 
 // ============================================================================
 // APP STATE AND PERSISTENCE
@@ -36,6 +38,10 @@ import SmoothScroll from './components/SmoothScroll.jsx';
 const STORAGE_KEY = 'nyayatriage_docket_v1';
 
 export function WorkspaceApp({ onNavigateHome, onSignOut }) {
+  const lenis = useLenis();
+  const navigationFrameRef = useRef(0);
+  const notifyTimerRef = useRef(0);
+  const intakeTimersRef = useRef([]);
   // Persistent 100-Case State
   const [cases, setCases] = useState(() => {
     try {
@@ -59,18 +65,31 @@ export function WorkspaceApp({ onNavigateHome, onSignOut }) {
   }, [cases]);
 
   // Role & Navigation State
-  const [role, setRole] = useState('judge'); // 'judge' | 'clerk'
-  const [activeTab, setActiveTab] = useState('triage'); // 'triage' | 'intake' | 'radar'
+  const [role, setRole] = useState(() => {
+    try {
+      return JSON.parse(localStorage.getItem('nyayatriage_session_v1') || 'null')?.role === 'clerk'
+        ? 'clerk'
+        : 'judge';
+    } catch {
+      return 'judge';
+    }
+  }); // 'judge' | 'clerk'
+  const [activeTab, setActiveTab] = useState('triage'); // 'triage' | 'intake' | 'radar' | 'simulation'
+  const [caseStatusMap, setCaseStatusMap] = useState(() => {
+    try {
+      return JSON.parse(localStorage.getItem('nyayatriage_case_status_v1') || '{}') || {};
+    } catch {
+      return {};
+    }
+  });
 
   useEffect(() => {
     try {
-      const session = JSON.parse(localStorage.getItem('nyayatriage_session_v1') || 'null');
-      if (session?.role === 'clerk') setRole('clerk');
-      if (session?.role === 'judge') setRole('judge');
-    } catch {
-      // Demo data remains available if session storage is malformed.
+      localStorage.setItem('nyayatriage_case_status_v1', JSON.stringify(caseStatusMap));
+    } catch (e) {
+      console.error('Failed to persist docket status:', e);
     }
-  }, []);
+  }, [caseStatusMap]);
 
   // Search & Filter State
   const [searchQuery, setSearchQuery] = useState('');
@@ -109,9 +128,36 @@ export function WorkspaceApp({ onNavigateHome, onSignOut }) {
   const paraRefs = useRef({});
   const reduceMotion = useReducedMotion();
 
+  const navigateWorkspaceTab = (nextTab) => {
+    setActiveTab(nextTab);
+    window.cancelAnimationFrame(navigationFrameRef.current);
+    navigationFrameRef.current = window.requestAnimationFrame(() => {
+      lenis?.resize?.();
+      navigationFrameRef.current = window.requestAnimationFrame(() => {
+        const panel = document.getElementById('workspace-tab-panel');
+        if (!panel) return;
+        if (lenis?.scrollTo) {
+          lenis.scrollTo(panel, { duration: reduceMotion ? 0 : 0.75 });
+        } else {
+          const top = window.scrollY + panel.getBoundingClientRect().top - 116;
+          window.scrollTo({ top, behavior: reduceMotion ? 'auto' : 'smooth' });
+        }
+      });
+    });
+  };
+
+  useEffect(() => () => {
+    window.cancelAnimationFrame(navigationFrameRef.current);
+    window.clearTimeout(notifyTimerRef.current);
+    intakeTimersRef.current.forEach((timer) => window.clearTimeout(timer));
+  }, []);
+
   useEffect(() => {
     const handleGlobalKeyDown = (event) => {
       if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k') {
+        const target = event.target;
+        const tagName = target?.tagName?.toLowerCase();
+        if (['input', 'select', 'textarea'].includes(tagName) || target?.isContentEditable) return;
         event.preventDefault();
         setShowCommandPalette(true);
       }
@@ -124,7 +170,8 @@ export function WorkspaceApp({ onNavigateHome, onSignOut }) {
   // Trigger transient notification toast
   const notify = (msg) => {
     setToastMessage(msg);
-    setTimeout(() => {
+    window.clearTimeout(notifyTimerRef.current);
+    notifyTimerRef.current = window.setTimeout(() => {
       setToastMessage((prev) => (prev === msg ? null : prev));
     }, 3500);
   };
@@ -132,19 +179,24 @@ export function WorkspaceApp({ onNavigateHome, onSignOut }) {
   // Switch Role handler
   const handleRoleSwitch = (newRole) => {
     setRole(newRole);
-    if (newRole === 'judge') {
-      setActiveTab('triage');
-    } else {
-      setActiveTab('intake');
+    try {
+      const session = JSON.parse(localStorage.getItem('nyayatriage_session_v1') || 'null');
+      if (session) localStorage.setItem('nyayatriage_session_v1', JSON.stringify({ ...session, role: newRole }));
+    } catch (error) {
+      console.error('Failed to persist workspace role:', error);
     }
   };
 
   // Reset 100 Cases
   const handleResetDataset = () => {
+    intakeTimersRef.current.forEach((timer) => window.clearTimeout(timer));
+    intakeTimersRef.current = [];
     const fresh = generateMockDocket(100);
     setCases(fresh);
+    setCaseStatusMap({});
     setPublishedTimestamp(null);
     setNewlyCreatedCase(null);
+    setPipelineStep(0);
     notify('Reset complete: 100 fresh judicial case files loaded.');
   };
 
@@ -198,6 +250,7 @@ export function WorkspaceApp({ onNavigateHome, onSignOut }) {
           : c
       )
     );
+    setCaseStatusMap((prev) => ({ ...prev, [caseItem.id]: 'APPROVED' }));
     notify(`Judicial Override: ${caseItem.cnrNumber} bumped to top priority (CUI ${newScore}).`);
   };
 
@@ -210,6 +263,7 @@ export function WorkspaceApp({ onNavigateHome, onSignOut }) {
           : c
       )
     );
+    setCaseStatusMap((prev) => ({ ...prev, [caseItem.id]: 'DEFERRED' }));
     notify(`Slot Deferred: ${caseItem.cnrNumber} moved down queue (CUI ${newScore}).`);
   };
 
@@ -255,13 +309,15 @@ export function WorkspaceApp({ onNavigateHome, onSignOut }) {
       return;
     }
 
+    intakeTimersRef.current.forEach((timer) => window.clearTimeout(timer));
+    intakeTimersRef.current = [];
     setPipelineStep(1);
     setNewlyCreatedCase(null);
 
-    setTimeout(() => setPipelineStep(2), 450);
-    setTimeout(() => setPipelineStep(3), 900);
-    setTimeout(() => setPipelineStep(4), 1350);
-    setTimeout(() => {
+    intakeTimersRef.current.push(window.setTimeout(() => setPipelineStep(2), 450));
+    intakeTimersRef.current.push(window.setTimeout(() => setPipelineStep(3), 900));
+    intakeTimersRef.current.push(window.setTimeout(() => setPipelineStep(4), 1350));
+    intakeTimersRef.current.push(window.setTimeout(() => {
       const randomSeq = Math.floor(80000 + Math.random() * 19000);
       const newCnr = `KA-BLR-2026-${randomSeq}`;
       const risk = intakeIncompleteDoc ? 78 : 18;
@@ -353,7 +409,7 @@ export function WorkspaceApp({ onNavigateHome, onSignOut }) {
       setNewlyCreatedCase(newCaseObj);
       setPipelineStep(5);
       notify(`Success! ${newCnr} processed and added to live docket (CUI: ${cui}).`);
-    }, 1800);
+    }, 1800));
   };
 
   const clusteredViewData = useMemo(
@@ -375,10 +431,15 @@ export function WorkspaceApp({ onNavigateHome, onSignOut }) {
       estimatedHours: (totalMins / 60).toFixed(1)
     };
   }, [cases]);
+  const activeTabTitle = {
+    triage: 'Cause List',
+    intake: 'Multilingual Intake',
+    radar: 'Delay Radar',
+    simulation: 'Simulation Studio'
+  }[activeTab] || 'Workspace';
 
   return (
     <div className="relative isolate min-h-screen overflow-x-clip bg-[#050506] text-[#F5F2EA]">
-      <Scene3DCanvas intensity="subtle" />
       <ScrollProgress />
       <div
         aria-hidden="true"
@@ -404,7 +465,7 @@ export function WorkspaceApp({ onNavigateHome, onSignOut }) {
         role={role}
         handleRoleSwitch={handleRoleSwitch}
         activeTab={activeTab}
-        setActiveTab={setActiveTab}
+        setActiveTab={navigateWorkspaceTab}
         onOpenCommandPalette={() => setShowCommandPalette(true)}
         onNavigateHome={onNavigateHome}
         onSignOut={onSignOut}
@@ -414,7 +475,7 @@ export function WorkspaceApp({ onNavigateHome, onSignOut }) {
         <HeroStage
           caseCount={kpis.total}
           urgentCount={kpis.urgentCount}
-          setActiveTab={setActiveTab}
+          setActiveTab={navigateWorkspaceTab}
           onOpenCommandPalette={() => setShowCommandPalette(true)}
         />
         <TelemetryGrid cases={cases} filteredCount={filteredCases.length} kpis={kpis} />
@@ -429,6 +490,12 @@ export function WorkspaceApp({ onNavigateHome, onSignOut }) {
         {/* =================================================================== */}
         {/* TAB 1: DYNAMIC CAUSE-LIST & TRIAGE BOARD                            */}
         {/* =================================================================== */}
+        <section id="workspace-tab-panel" aria-labelledby="workspace-tab-title" className="scroll-mt-32 min-h-[50vh]">
+        <header className="mb-4 border-b border-white/[0.07] pb-3">
+          <p className="text-[9px] font-semibold uppercase tracking-[0.16em] text-[#777982]">Workspace view</p>
+          <h2 id="workspace-tab-title" className="mt-1 font-display text-2xl text-[#F4F2EC]">{activeTabTitle}</h2>
+        </header>
+        <WorkspaceTabBoundary>
         <CauseListTable
           activeTab={activeTab}
           filteredCases={filteredCases}
@@ -451,14 +518,17 @@ export function WorkspaceApp({ onNavigateHome, onSignOut }) {
           setSelectedLang={setSelectedLang}
           selectedCategory={selectedCategory}
           setSelectedCategory={setSelectedCategory}
+          caseStatusMap={caseStatusMap}
         />
+        </WorkspaceTabBoundary>
 
         {/* =================================================================== */}
         {/* TAB 2: MULTILINGUAL INTAKE & OCR SIMULATOR                          */}
         {/* =================================================================== */}
+        <WorkspaceTabBoundary>
         <MultilingualIntake
           activeTab={activeTab}
-          setActiveTab={setActiveTab}
+          setActiveTab={navigateWorkspaceTab}
           intakeTitle={intakeTitle}
           setIntakeTitle={setIntakeTitle}
           intakeCategory={intakeCategory}
@@ -476,16 +546,32 @@ export function WorkspaceApp({ onNavigateHome, onSignOut }) {
           openBriefModal={openBriefModal}
           notify={notify}
         />
+        </WorkspaceTabBoundary>
 
         {/* =================================================================== */}
         {/* TAB 3: DELAY PREDICTION & READINESS RADAR                           */}
         {/* =================================================================== */}
+        <WorkspaceTabBoundary>
         <DelayRadar
           activeTab={activeTab}
           filteredCases={filteredCases}
           openBriefModal={openBriefModal}
           handleSendComplianceNotice={handleSendComplianceNotice}
         />
+        </WorkspaceTabBoundary>
+
+        <WorkspaceTabBoundary>
+        <SimulationStudio
+          activeTab={activeTab}
+          cases={cases}
+          caseStatusMap={caseStatusMap}
+          role={role}
+          openBriefModal={openBriefModal}
+          onLiveApprove={(caseItem) => handleBumpToTop(caseItem)}
+          onLiveDefer={(caseItem) => handleDeferSlot(caseItem)}
+        />
+        </WorkspaceTabBoundary>
+        </section>
       </main>
 
       {/* ===================================================================== */}
@@ -593,7 +679,7 @@ export function WorkspaceApp({ onNavigateHome, onSignOut }) {
         cases={cases}
         role={role}
         handleRoleSwitch={handleRoleSwitch}
-        setActiveTab={setActiveTab}
+        setActiveTab={navigateWorkspaceTab}
         setSortMode={setSortMode}
         setGroupClusters={setGroupClusters}
         setSearchQuery={setSearchQuery}
@@ -606,6 +692,32 @@ export function WorkspaceApp({ onNavigateHome, onSignOut }) {
       <div className="grain-overlay" aria-hidden="true" />
     </div>
   );
+}
+
+class WorkspaceTabBoundary extends Component {
+  state = { hasError: false };
+
+  static getDerivedStateFromError() {
+    return { hasError: true };
+  }
+
+  componentDidCatch(error) {
+    console.error('Workspace view failed to render:', error);
+  }
+
+  render() {
+    if (this.state.hasError) {
+      return (
+        <div className="obsidian-panel rounded-2xl p-8 text-center">
+          <p className="font-display text-xl text-[#F4F2EC]">This workspace view could not be displayed.</p>
+          <button type="button" onClick={() => this.setState({ hasError: false })} className="mt-4 rounded-lg border border-[#DEC06B]/30 px-4 py-2 text-xs font-semibold text-[#F3DAA0]">
+            Reload View
+          </button>
+        </div>
+      );
+    }
+    return this.props.children;
+  }
 }
 
 export default function App() {
